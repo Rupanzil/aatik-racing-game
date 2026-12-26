@@ -333,9 +333,23 @@ function createCarBuilder(THREE) {
 		add(body, endPanel(rounded(front, 0.06, 0.12), 1), paint);
 		add(body, endPanel(rounded(rear, -0.05, 0.1), -1), paint);
 
-		// Dark floor, filling the space between the wheels.
+		// ---- Underneath, which shows during a barrel roll ----
+		const underside = standard('#3a3f49', 0.7, 0.3);
+		const archEnds = [axles[0] + archSize, axles[1] - archSize];
 		const floorHeight = spec.wheel * 2 - sill + 0.02;
-		add(body, new THREE.BoxGeometry(spec.width - 0.62, floorHeight, axles[0] - axles[1] + archSize * 2), black, 0, sill + floorHeight / 2, (axles[0] + axles[1]) / 2);
+		// Between the wheels, then thin panels under the nose and tail
+		add(body, new THREE.BoxGeometry(spec.width - 0.62, floorHeight, archEnds[0] - archEnds[1]), underside, 0, sill + floorHeight / 2, (axles[0] + axles[1]) / 2);
+		add(body, new THREE.BoxGeometry(half * 1.94, 0.03, axles[0] - axles[1] - archSize * 2), underside, 0, sill + 0.03, (axles[0] + axles[1]) / 2);
+		for (const [from, to] of [[archEnds[0], front], [rear, archEnds[1]]]) {
+			add(body, new THREE.BoxGeometry(half * 1.6, 0.03, to - from), underside, 0, sill + 0.03, (from + to) / 2);
+		}
+		for (const axle of axles) {
+			add(body, new THREE.CylinderGeometry(0.05, 0.05, spec.width - 0.5, 10).rotateZ(Math.PI / 2), steel, 0, spec.wheel - 0.08, axle);
+			add(body, new THREE.SphereGeometry(0.15, 14, 10), steel, 0, sill + 0.06, axle);
+		}
+		const pipeLength = axles[0] - rear - 0.4;
+		add(body, new THREE.CylinderGeometry(0.045, 0.045, pipeLength, 12).rotateX(Math.PI / 2), pipeMetal, 0.2, sill, rear + 0.2 + pipeLength / 2);
+		add(body, new THREE.CylinderGeometry(0.11, 0.11, 0.6, 16).rotateX(Math.PI / 2), pipeMetal, 0.2, sill + 0.02, axles[1] + 0.95);
 
 		// Where the body surface is, for sticking things onto it.
 		const sideAt = (z, y) => {

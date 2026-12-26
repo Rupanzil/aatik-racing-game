@@ -28,20 +28,25 @@ function startGame(THREE) {
 	const NITRO_REFILL = 9; // seconds to fill an empty tank
 
 	const GRAVITY = 22;
-	const RAMP = { length: 9, width: 5, height: 1.4 };
-	const JUMP_REWARD = 0.25; // share of a nitrous tank earned by a good jump
+	const RAMP_WIDTH = 5;
+	// twist is how much higher the left edge ends up than the middle; reward is
+	// the share of a nitrous tank earned by a good jump
+	const JUMP_RAMP = { length: 9, height: 1.4, twist: 0, reward: 0.25, color: '#ff9d1c' };
+	const ROLL_RAMP = { length: 10, height: 1.9, twist: 0.5, reward: 0.5, color: '#b14dff' };
+	const ROLL_SPEED = 14; // slower than this is just a hop, with no barrel roll
 
 	// Harder maps have tighter bends, faster rivals and more laps.
 	//   points      middle of the track, as [x, z] points joined into a smooth loop
 	//   road, wall  distance from the middle to the road edge and to the wall
 	//   grip        how well tyres hold the road (lower slides more)
-	//   ramps       where the ramps end, as a share of the lap; keep them on straights
+	//   ramps       where the jump ramps end, as a share of the lap; keep them on straights
+	//   rolls       the same, for barrel roll ramps
 	//   rivals      how fast the computer cars drive (1 = flat out)
 	const MAPS = [
 		{
 			name: 'Green Valley', level: 'Easy', laps: 2,
 			road: 7.5, wall: 13, grip: 7, rivals: 0.76, rivalNitro: false,
-			ramps: [0.108, 0.578],
+			ramps: [0.108, 0.42], rolls: [0.578],
 			points: [
 				[-90, -85], [0, -88], [85, -82], [150, -45], [162, 25], [115, 82],
 				[35, 88], [-40, 72], [-115, 85], [-168, 35], [-155, -45],
@@ -55,7 +60,7 @@ function startGame(THREE) {
 		{
 			name: 'Desert Canyon', level: 'Medium', laps: 3,
 			road: 7, wall: 13, grip: 6.5, rivals: 0.87, rivalNitro: false,
-			ramps: [0.069, 0.533, 0.846],
+			ramps: [0.069, 0.286, 0.533], rolls: [0.846],
 			points: [
 				[-60, -90], [0, -90], [70, -88], [132, -68], [152, -12], [122, 38],
 				[128, 92], [76, 122], [24, 92], [2, 42], [-42, 30], [-78, 66],
@@ -70,7 +75,7 @@ function startGame(THREE) {
 		{
 			name: 'Snow Peak', level: 'Hard', laps: 4,
 			road: 6, wall: 10.5, grip: 5, rivals: 0.95, rivalNitro: true,
-			ramps: [0.057, 0.222, 0.333, 0.689],
+			ramps: [0.057, 0.333, 0.581, 0.842], rolls: [0.222],
 			points: [
 				[-70, -125], [0, -125], [80, -125], [145, -118], [172, -90], [145, -62],
 				[88, -64], [50, -56], [44, -28], [78, -14], [140, -16], [172, 14],
@@ -447,56 +452,86 @@ function startGame(THREE) {
 	let ramps = []; // each has its start (x, z) and the direction it points (tx, tz)
 
 	// How high the ramp is, some distance along it. It gets steeper towards the end.
-	function rampHeight(along) {
-		const u = along / RAMP.length;
+	function rampHeight({ length, height }, along) {
+		const u = along / length;
 		if (u <= 0) return 0;
-		if (u > 1) return RAMP.height * (1 + 1.6 * (u - 1));
-		return RAMP.height * (0.4 * u + 0.6 * u * u);
+		if (u > 1) return height * (1 + 1.6 * (u - 1));
+		return height * (0.4 * u + 0.6 * u * u);
+	}
+
+	// How far a barrel roll ramp leans over, as an angle, some distance along it.
+	function rampLean({ length, twist }, along) {
+		return Math.atan((twist * clamp(along / length, 0, 1) ** 2) / (RAMP_WIDTH / 2));
 	}
 
 	function addRamps() {
-		const surface = canvasTexture(256, 512, (ctx, w, h) => {
-			ctx.fillStyle = '#ff9d1c';
+		const paintSurface = (kind) => canvasTexture(256, 512, (ctx, w, h) => {
+			ctx.fillStyle = kind.color;
 			ctx.fillRect(0, 0, w, h);
 			ctx.fillStyle = '#1c2436';
 			ctx.fillRect(0, 0, 14, h);
 			ctx.fillRect(w - 14, 0, 14, h);
+			if (kind.twist) {
+				// A big curling arrow: this one spins you.
+				ctx.strokeStyle = '#fff6e3';
+				ctx.lineWidth = 26;
+				ctx.beginPath();
+				ctx.ellipse(w / 2, h * 0.5, w * 0.27, h * 0.2, 0, Math.PI * 0.75, Math.PI * 2.3);
+				ctx.stroke();
+				ctx.fillStyle = '#fff6e3';
+				ctx.beginPath();
+				for (const [px, py] of [[0.52, 0.66], [0.8, 0.57], [0.73, 0.76]]) ctx.lineTo(w * px, h * py);
+				ctx.fill();
+				return;
+			}
 			for (let y = 40; y < h; y += 118) {
 				ctx.beginPath();
 				for (const [px, py] of [[0.5, 0], [0.85, 60], [0.85, 100], [0.5, 40], [0.15, 100], [0.15, 60]]) ctx.lineTo(w * px, y + py);
 				ctx.fill();
 			}
 		});
-		ramps = map.ramps.map((share) => {
+		const places = [
+			...map.ramps.map((share) => ({ share, kind: JUMP_RAMP })),
+			...map.rolls.map((share) => ({ share, kind: ROLL_RAMP })),
+		];
+		ramps = places.map(({ share, kind }) => {
+			const { length } = kind;
 			const lip = at(share * SAMPLES);
 			const { tx, tz } = lip;
-			const ramp = { x: lip.x - tx * RAMP.length, z: lip.z - tz * RAMP.length, tx, tz, sample: Math.round(share * SAMPLES) };
+			const ramp = { ...kind, x: lip.x - tx * length, z: lip.z - tz * length, tx, tz, sample: Math.round(share * SAMPLES) };
 			const group = new THREE.Group();
 			group.position.set(ramp.x, 0, ramp.z);
 			group.rotation.y = Math.atan2(tx, tz);
 			world.add(group);
+			const lift = (x, along) => x * Math.tan(rampLean(kind, along));
 
 			const outline = new THREE.Shape();
 			outline.moveTo(0, 0);
-			for (let i = 1; i <= 12; i++) outline.lineTo((i / 12) * RAMP.length, rampHeight((i / 12) * RAMP.length));
-			outline.lineTo(RAMP.length, 0);
-			const block = new THREE.ExtrudeGeometry(outline, { depth: RAMP.width, bevelEnabled: false });
-			block.translate(0, 0, -RAMP.width / 2).rotateY(-Math.PI / 2);
-			addMesh(group, block, [lambert('#d8382e'), lambert('#2b3042')], 0, 0.02, 0);
+			for (let i = 1; i <= 12; i++) outline.lineTo((i / 12) * length, rampHeight(kind, (i / 12) * length));
+			outline.lineTo(length, 0);
+			const block = new THREE.ExtrudeGeometry(outline, { depth: RAMP_WIDTH, bevelEnabled: false });
+			block.translate(0, 0, -RAMP_WIDTH / 2).rotateY(-Math.PI / 2);
+			const corners = block.attributes.position;
+			for (let i = 0; i < corners.count; i++) {
+				if (corners.getY(i) > 0.01) corners.setY(i, corners.getY(i) + lift(corners.getX(i), corners.getZ(i)));
+			}
+			block.computeVertexNormals();
+			addMesh(group, block, [lambert(kind.twist ? '#5b1f9e' : '#d8382e'), lambert('#2b3042')], 0, 0.02, 0);
 
-			const top = new THREE.PlaneGeometry(RAMP.width, RAMP.length, 1, 16);
+			const top = new THREE.PlaneGeometry(RAMP_WIDTH, length, 8, 16);
 			const position = top.attributes.position;
 			for (let i = 0; i < position.count; i++) {
-				const along = position.getY(i) + RAMP.length / 2;
-				position.setXYZ(i, -position.getX(i), rampHeight(along) + 0.04, along);
+				const along = position.getY(i) + length / 2;
+				const x = -position.getX(i);
+				position.setXYZ(i, x, rampHeight(kind, along) + lift(x, along) + 0.05, along);
 			}
 			top.computeVertexNormals();
-			addMesh(group, top, new THREE.MeshLambertMaterial({ map: surface }));
+			addMesh(group, top, new THREE.MeshLambertMaterial({ map: paintSurface(kind) }));
 
 			// Arrows painted on the road leading up to it
 			const arrow = new THREE.Shape([[0, 1], [1.5, -0.2], [1.5, -1], [0, 0.2], [-1.5, -1], [-1.5, -0.2]].map(([x, y]) => new THREE.Vector2(x, y)));
 			for (const z of [-4, -7.5, -11]) {
-				const mark = addMesh(group, new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).rotateY(Math.PI), lambert('#ffc72e'), 0, 0.07, z);
+				const mark = addMesh(group, new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).rotateY(Math.PI), lambert(kind.twist ? kind.color : '#ffc72e'), 0, 0.07, z);
 				mark.castShadow = false;
 			}
 			return ramp;
@@ -507,28 +542,34 @@ function startGame(THREE) {
 	function climbAndFly(car, dt) {
 		let ground = 0;
 		let slope = 0;
+		let lean = 0;
+		if (!car.flying) car.ramp = null;
 		for (const ramp of ramps) {
 			const dx = car.x - ramp.x;
 			const dz = car.z - ramp.z;
 			const along = dx * ramp.tx + dz * ramp.tz;
 			const across = dx * ramp.tz - dz * ramp.tx;
-			const reach = RAMP.width / 2 + 0.9; // the car's own half width
-			if (along < -1.3 || along > RAMP.length + 2.1 || Math.abs(across) > reach) continue;
+			const reach = RAMP_WIDTH / 2 + 0.9; // the car's own half width
+			if (along < -1.3 || along > ramp.length + 2.1 || Math.abs(across) > reach) continue;
 
-			const solid = rampHeight(clamp(along, 0, RAMP.length));
-			const onTop = along <= RAMP.length && Math.abs(across) <= RAMP.width / 2;
+			const solid = rampHeight(ramp, clamp(along, 0, ramp.length));
+			const onTop = along <= ramp.length && Math.abs(across) <= RAMP_WIDTH / 2;
 			if (onTop && solid <= car.y + 0.35) {
 				// Front and back wheels each follow the surface.
 				const facing = Math.sin(car.heading) * ramp.tx + Math.cos(car.heading) * ramp.tz;
-				const front = rampHeight(along + 1.3 * facing);
-				const back = rampHeight(along - 1.3 * facing);
+				const front = rampHeight(ramp, along + 1.3 * facing);
+				const back = rampHeight(ramp, along - 1.3 * facing);
 				ground = (front + back) / 2;
 				slope = (front - back) / 2.6;
-				if (!car.flying) car.rise = clamp(((rampHeight(along + 0.1) - rampHeight(along - 0.1)) / 0.2) * (car.vx * ramp.tx + car.vz * ramp.tz), 0, 9.5);
+				if (!car.flying) {
+					car.ramp = ramp;
+					lean = rampLean(ramp, along) * facing;
+				}
+				if (!car.flying) car.rise = clamp(((rampHeight(ramp, along + 0.1) - rampHeight(ramp, along - 0.1)) / 0.2) * (car.vx * ramp.tx + car.vz * ramp.tz), 0, ramp.twist ? 11 : 9.5);
 			} else if (solid > car.y + 0.35) {
 				// Hit the side or the back: slide off it.
 				const beside = reach - Math.abs(across);
-				const behind = RAMP.length + 2.1 - along;
+				const behind = ramp.length + 2.1 - along;
 				const [nx, nz, depth] = beside < behind
 					? [ramp.tz * Math.sign(across), -ramp.tx * Math.sign(across), beside]
 					: [ramp.tx, ramp.tz, behind];
@@ -547,7 +588,15 @@ function startGame(THREE) {
 		if (!car.flying && ground < car.y - 0.1) {
 			car.flying = true;
 			car.airTime = 0;
-			if (car === player && car.rise > 3) sounds.jump();
+			car.rollTime = 0;
+			if (car.lastRamp?.twist && car.rise > 0 && forwardSpeed(car) > ROLL_SPEED) {
+				// Work out how long the flight will last, so one full turn fits exactly.
+				car.rise = Math.max(car.rise, 9);
+				car.rollTime = (car.rise + Math.sqrt(car.rise ** 2 + 2 * GRAVITY * car.y)) / GRAVITY;
+				car.rollFrom = car.roll;
+			}
+			if (car === player && car.rollTime) sounds.roll(car.rollTime);
+			else if (car === player && car.rise > 3) sounds.jump();
 		}
 		if (car.flying) {
 			car.airTime += dt;
@@ -560,6 +609,13 @@ function startGame(THREE) {
 		const speed = Math.max(8, Math.abs(forwardSpeed(car)));
 		const tilt = car.flying ? Math.atan2(car.rise, speed) * 0.7 : Math.atan(slope);
 		car.tilt += (tilt - car.tilt) * Math.min(1, dt * (car.flying ? 5 : 16));
+		if (car.flying && car.rollTime) {
+			const u = clamp(car.airTime / car.rollTime, 0, 1);
+			car.roll = lerp(car.rollFrom, Math.PI * 2, u * u * (3 - 2 * u));
+		} else {
+			car.roll += (lean - car.roll) * Math.min(1, dt * 14);
+		}
+		car.lastRamp = car.ramp;
 		car.squash *= Math.exp(-9 * dt);
 	}
 
@@ -568,13 +624,18 @@ function startGame(THREE) {
 		car.y = ground;
 		car.rise = 0;
 		car.flying = false;
+		car.roll = 0;
+		const rolled = car.rollTime > 0;
+		const reward = car.lastRamp?.reward || 0;
+		car.rollTime = 0;
 		car.squash = Math.min(0.13, force * 0.012);
-		if (car.airTime > 0.45) car.nitro = Math.min(1, car.nitro + JUMP_REWARD);
+		if (car.airTime > 0.45) car.nitro = Math.min(1, car.nitro + reward);
 		if (car !== player || car.place) return;
 		sounds.land(force);
 		if (car.airTime > 0.45) {
 			sounds.reward();
-			if (clock > message.until) flash('Nice jump! Extra nitrous', 1.3, true);
+			if (rolled) flash('Barrel roll!', 1.6);
+			else if (clock > message.until) flash('Nice jump! Extra nitrous', 1.3, true);
 		}
 	}
 
@@ -658,6 +719,7 @@ function startGame(THREE) {
 			place: 0, time: 0, // filled in at the finish
 			braking: false, push: 0, // push is how hard it is speeding up or slowing down
 			y: 0, rise: 0, tilt: 0, flying: false, airTime: 0, // for ramps and jumps
+			roll: 0, rollTime: 0, rollFrom: 0, ramp: null, lastRamp: null, // for barrel rolls
 			squash: 0, slip: 0, // springs on landing; sideways sliding speed
 			showOff: 0, // how far it has rolled forward on the start screen
 		};
@@ -678,7 +740,8 @@ function startGame(THREE) {
 		car.side = side;
 		car.vx = car.vz = car.steer = car.stuck = car.push = 0;
 		car.nitroOn = car.braking = car.flying = false;
-		car.y = car.rise = car.tilt = car.squash = car.slip = 0;
+		car.y = car.rise = car.tilt = car.squash = car.slip = car.roll = car.rollTime = 0;
+		car.ramp = car.lastRamp = null;
 	}
 
 	function lineUp() {
@@ -806,7 +869,7 @@ function startGame(THREE) {
 		});
 		const lane = car.lane * map.road;
 		if (!near) return lane;
-		return Math.abs(lane) < 2 ? lane * 0.8 : Math.sign(lane) * (RAMP.width / 2 + 1.7);
+		return Math.abs(lane) < 2 ? lane * 0.8 : Math.sign(lane) * (RAMP_WIDTH / 2 + 1.7);
 	}
 
 	function computerInput(car, dt) {
@@ -1401,10 +1464,17 @@ function startGame(THREE) {
 			const speed = forwardSpeed(car);
 			const showOff = screen === 'menu' && car === player ? SHOW_OFF : 0;
 			car.showOff = screen === 'menu' ? lerp(car.showOff, showOff, 1 - Math.exp(-5 * dt)) : 0;
+			// Barrel rolls turn around the middle of the car, not its wheels.
+			const middle = car.flying ? 0.65 : 0;
+			const aside = middle * Math.sin(car.roll);
+			const sin = Math.sin(car.heading);
+			const cos = Math.cos(car.heading);
 			car.model.position.set(
-				car.x + Math.sin(car.heading) * car.showOff, car.y, car.z + Math.cos(car.heading) * car.showOff,
+				car.x + sin * car.showOff + cos * aside,
+				car.y + middle * (1 - Math.cos(car.roll)),
+				car.z + cos * car.showOff - sin * aside,
 			);
-			car.model.rotation.set(-car.tilt, car.heading, 0);
+			car.model.rotation.set(-car.tilt, car.heading, car.roll);
 			car.body.position.y = -car.squash;
 			// The body leans in corners and tips when speeding up or braking.
 			car.body.rotation.z = car.steer * clamp(speed / TOP_SPEED, 0, 1) * 0.05;

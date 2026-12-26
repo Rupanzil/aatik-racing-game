@@ -224,6 +224,13 @@ function createSounds() {
 		},
 		empty: () => hiss('highpass', 2500, 4000, 0.12, 0.12),
 		jump: () => hiss('bandpass', 350, 1400, 0.6, 0.9, { q: 0.8 }),
+		// A whoosh that swings round once with the car.
+		roll(time) {
+			hiss('bandpass', 300, 2200, time * 0.55, 1, { q: 1.4 });
+			hiss('bandpass', 2200, 350, time * 0.6, 0.9, { q: 1.4, delay: time * 0.45 });
+			tone(220, 660, time * 0.5, 0.16, { type: 'triangle' });
+			tone(660, 260, time * 0.5, 0.16, { type: 'triangle', delay: time * 0.5 });
+		},
 		land(force) {
 			const level = Math.min(1, 0.35 + force / 14);
 			tone(110, 38, 0.28, 0.9 * level);
