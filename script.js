@@ -27,15 +27,21 @@ function startGame(THREE) {
 	const NITRO_SECONDS = 3.5; // how long a full tank lasts
 	const NITRO_REFILL = 9; // seconds to fill an empty tank
 
+	const GRAVITY = 22;
+	const RAMP = { length: 9, width: 5, height: 1.4 };
+	const JUMP_REWARD = 0.25; // share of a nitrous tank earned by a good jump
+
 	// Harder maps have tighter bends, faster rivals and more laps.
 	//   points      middle of the track, as [x, z] points joined into a smooth loop
 	//   road, wall  distance from the middle to the road edge and to the wall
 	//   grip        how well tyres hold the road (lower slides more)
+	//   ramps       where the ramps end, as a share of the lap; keep them on straights
 	//   rivals      how fast the computer cars drive (1 = flat out)
 	const MAPS = [
 		{
 			name: 'Green Valley', level: 'Easy', laps: 2,
 			road: 7.5, wall: 13, grip: 7, rivals: 0.76, rivalNitro: false,
+			ramps: [0.108, 0.578],
 			points: [
 				[-90, -85], [0, -88], [85, -82], [150, -45], [162, 25], [115, 82],
 				[35, 88], [-40, 72], [-115, 85], [-168, 35], [-155, -45],
@@ -49,6 +55,7 @@ function startGame(THREE) {
 		{
 			name: 'Desert Canyon', level: 'Medium', laps: 3,
 			road: 7, wall: 13, grip: 6.5, rivals: 0.87, rivalNitro: false,
+			ramps: [0.069, 0.533, 0.846],
 			points: [
 				[-60, -90], [0, -90], [70, -88], [132, -68], [152, -12], [122, 38],
 				[128, 92], [76, 122], [24, 92], [2, 42], [-42, 30], [-78, 66],
@@ -63,6 +70,7 @@ function startGame(THREE) {
 		{
 			name: 'Snow Peak', level: 'Hard', laps: 4,
 			road: 6, wall: 10.5, grip: 5, rivals: 0.95, rivalNitro: true,
+			ramps: [0.057, 0.222, 0.333, 0.689],
 			points: [
 				[-70, -125], [0, -125], [80, -125], [145, -118], [172, -90], [145, -62],
 				[88, -64], [50, -56], [44, -28], [78, -14], [140, -16], [172, 14],
@@ -103,6 +111,7 @@ function startGame(THREE) {
 	sun.shadow.normalBias = 0.05;
 	scene.add(sun, sun.target);
 
+	const sounds = createSounds();
 	const clamp = THREE.MathUtils.clamp;
 	const lerp = THREE.MathUtils.lerp;
 	// Same "random" world every time the game loads.
@@ -431,6 +440,144 @@ function startGame(THREE) {
 		stand.add(crowd);
 	}
 
+	// ------------------------------------------------------------------
+	// Ramps
+	// ------------------------------------------------------------------
+
+	let ramps = []; // each has its start (x, z) and the direction it points (tx, tz)
+
+	// How high the ramp is, some distance along it. It gets steeper towards the end.
+	function rampHeight(along) {
+		const u = along / RAMP.length;
+		if (u <= 0) return 0;
+		if (u > 1) return RAMP.height * (1 + 1.6 * (u - 1));
+		return RAMP.height * (0.4 * u + 0.6 * u * u);
+	}
+
+	function addRamps() {
+		const surface = canvasTexture(256, 512, (ctx, w, h) => {
+			ctx.fillStyle = '#ff9d1c';
+			ctx.fillRect(0, 0, w, h);
+			ctx.fillStyle = '#1c2436';
+			ctx.fillRect(0, 0, 14, h);
+			ctx.fillRect(w - 14, 0, 14, h);
+			for (let y = 40; y < h; y += 118) {
+				ctx.beginPath();
+				for (const [px, py] of [[0.5, 0], [0.85, 60], [0.85, 100], [0.5, 40], [0.15, 100], [0.15, 60]]) ctx.lineTo(w * px, y + py);
+				ctx.fill();
+			}
+		});
+		ramps = map.ramps.map((share) => {
+			const lip = at(share * SAMPLES);
+			const { tx, tz } = lip;
+			const ramp = { x: lip.x - tx * RAMP.length, z: lip.z - tz * RAMP.length, tx, tz, sample: Math.round(share * SAMPLES) };
+			const group = new THREE.Group();
+			group.position.set(ramp.x, 0, ramp.z);
+			group.rotation.y = Math.atan2(tx, tz);
+			world.add(group);
+
+			const outline = new THREE.Shape();
+			outline.moveTo(0, 0);
+			for (let i = 1; i <= 12; i++) outline.lineTo((i / 12) * RAMP.length, rampHeight((i / 12) * RAMP.length));
+			outline.lineTo(RAMP.length, 0);
+			const block = new THREE.ExtrudeGeometry(outline, { depth: RAMP.width, bevelEnabled: false });
+			block.translate(0, 0, -RAMP.width / 2).rotateY(-Math.PI / 2);
+			addMesh(group, block, [lambert('#d8382e'), lambert('#2b3042')], 0, 0.02, 0);
+
+			const top = new THREE.PlaneGeometry(RAMP.width, RAMP.length, 1, 16);
+			const position = top.attributes.position;
+			for (let i = 0; i < position.count; i++) {
+				const along = position.getY(i) + RAMP.length / 2;
+				position.setXYZ(i, -position.getX(i), rampHeight(along) + 0.04, along);
+			}
+			top.computeVertexNormals();
+			addMesh(group, top, new THREE.MeshLambertMaterial({ map: surface }));
+
+			// Arrows painted on the road leading up to it
+			const arrow = new THREE.Shape([[0, 1], [1.5, -0.2], [1.5, -1], [0, 0.2], [-1.5, -1], [-1.5, -0.2]].map(([x, y]) => new THREE.Vector2(x, y)));
+			for (const z of [-4, -7.5, -11]) {
+				const mark = addMesh(group, new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).rotateY(Math.PI), lambert('#ffc72e'), 0, 0.07, z);
+				mark.castShadow = false;
+			}
+			return ramp;
+		});
+	}
+
+	// Moves a car up ramps, through the air and back down.
+	function climbAndFly(car, dt) {
+		let ground = 0;
+		let slope = 0;
+		for (const ramp of ramps) {
+			const dx = car.x - ramp.x;
+			const dz = car.z - ramp.z;
+			const along = dx * ramp.tx + dz * ramp.tz;
+			const across = dx * ramp.tz - dz * ramp.tx;
+			const reach = RAMP.width / 2 + 0.9; // the car's own half width
+			if (along < -1.3 || along > RAMP.length + 2.1 || Math.abs(across) > reach) continue;
+
+			const solid = rampHeight(clamp(along, 0, RAMP.length));
+			const onTop = along <= RAMP.length && Math.abs(across) <= RAMP.width / 2;
+			if (onTop && solid <= car.y + 0.35) {
+				// Front and back wheels each follow the surface.
+				const facing = Math.sin(car.heading) * ramp.tx + Math.cos(car.heading) * ramp.tz;
+				const front = rampHeight(along + 1.3 * facing);
+				const back = rampHeight(along - 1.3 * facing);
+				ground = (front + back) / 2;
+				slope = (front - back) / 2.6;
+				if (!car.flying) car.rise = clamp(((rampHeight(along + 0.1) - rampHeight(along - 0.1)) / 0.2) * (car.vx * ramp.tx + car.vz * ramp.tz), 0, 9.5);
+			} else if (solid > car.y + 0.35) {
+				// Hit the side or the back: slide off it.
+				const beside = reach - Math.abs(across);
+				const behind = RAMP.length + 2.1 - along;
+				const [nx, nz, depth] = beside < behind
+					? [ramp.tz * Math.sign(across), -ramp.tx * Math.sign(across), beside]
+					: [ramp.tx, ramp.tz, behind];
+				const push = Math.min(depth, 8 * dt + depth * 0.2);
+				car.x += nx * push;
+				car.z += nz * push;
+				const hit = -(car.vx * nx + car.vz * nz);
+				if (hit > 0) {
+					car.vx += nx * hit;
+					car.vz += nz * hit;
+					if (car === player && hit > 3) sounds.crash(hit);
+				}
+			}
+		}
+
+		if (!car.flying && ground < car.y - 0.1) {
+			car.flying = true;
+			car.airTime = 0;
+			if (car === player && car.rise > 3) sounds.jump();
+		}
+		if (car.flying) {
+			car.airTime += dt;
+			car.rise -= GRAVITY * dt;
+			car.y += car.rise * dt;
+			if (car.y <= ground) land(car, ground);
+		} else {
+			car.y = ground;
+		}
+		const speed = Math.max(8, Math.abs(forwardSpeed(car)));
+		const tilt = car.flying ? Math.atan2(car.rise, speed) * 0.7 : Math.atan(slope);
+		car.tilt += (tilt - car.tilt) * Math.min(1, dt * (car.flying ? 5 : 16));
+		car.squash *= Math.exp(-9 * dt);
+	}
+
+	function land(car, ground) {
+		const force = -car.rise;
+		car.y = ground;
+		car.rise = 0;
+		car.flying = false;
+		car.squash = Math.min(0.13, force * 0.012);
+		if (car.airTime > 0.45) car.nitro = Math.min(1, car.nitro + JUMP_REWARD);
+		if (car !== player || car.place) return;
+		sounds.land(force);
+		if (car.airTime > 0.45) {
+			sounds.reward();
+			if (clock > message.until) flash('Nice jump! Extra nitrous', 1.3, true);
+		}
+	}
+
 	// Clears the old map and builds the chosen one.
 	function buildMap(chosen) {
 		map = chosen;
@@ -460,6 +607,7 @@ function startGame(THREE) {
 		seed = 7;
 		traceTrack(map.points);
 		addRoad();
+		addRamps();
 		addPlants();
 		addHills();
 		addStartArea();
@@ -499,15 +647,18 @@ function startGame(THREE) {
 		sign.position.y = 3;
 		sign.scale.set(2.4, 1.2, 1);
 		model.add(sign);
+		model.rotation.order = 'YXZ'; // turn first, then tilt nose up or down
 		return {
 			spec, model, body, wheels, flames, tail, sign,
-			lane: GRID[i] * 0.75, // where a computer driver likes to sit on the road
+			lane: GRID[i] * 0.75, // where a computer driver likes to sit; 1 is the edge of the road
 			x: 0, z: 0, vx: 0, vz: 0, heading: 0, steer: 0, sample: 0, side: 0, stuck: 0,
 			form: 1, // how well a computer driver is doing today, a little different every race
 			nitro: 1, nitroOn: false, // tank from 0 to 1
 			progress: 0, // samples driven since the start line; one lap is SAMPLES
 			place: 0, time: 0, // filled in at the finish
 			braking: false, push: 0, // push is how hard it is speeding up or slowing down
+			y: 0, rise: 0, tilt: 0, flying: false, airTime: 0, // for ramps and jumps
+			squash: 0, slip: 0, // springs on landing; sideways sliding speed
 			showOff: 0, // how far it has rolled forward on the start screen
 		};
 	});
@@ -526,7 +677,8 @@ function startGame(THREE) {
 		car.heading = Math.atan2(s.tx, s.tz);
 		car.side = side;
 		car.vx = car.vz = car.steer = car.stuck = car.push = 0;
-		car.nitroOn = car.braking = false;
+		car.nitroOn = car.braking = car.flying = false;
+		car.y = car.rise = car.tilt = car.squash = car.slip = 0;
 	}
 
 	function lineUp() {
@@ -555,6 +707,15 @@ function startGame(THREE) {
 		const top = (onGrass ? GRASS_SPEED : TOP_SPEED) * (input.limit || 1) * boost;
 
 		car.steer += (input.steer - car.steer) * Math.min(1, dt * 8);
+		if (car.flying) {
+			// No grip in the air: the car keeps going the way it was thrown.
+			car.heading += car.steer * 0.35 * dt;
+			car.braking = false;
+			car.push = car.slip = 0;
+			car.x += car.vx * dt;
+			car.z += car.vz * dt;
+			return;
+		}
 		const before = forwardSpeed(car);
 		const pace = Math.abs(before);
 		const turn = TURN_RATE * Math.min(1, pace / 8) / (1 + pace / 46) * (input.drift ? 1.4 : 1);
@@ -581,6 +742,7 @@ function startGame(THREE) {
 		const grip = input.drift ? 2 : onGrass ? 4 : map.grip;
 		sideways *= Math.exp(-grip * dt);
 
+		car.slip = Math.abs(sideways);
 		car.braking = Boolean(input.brake) && before > 0.5;
 		car.push = lerp(car.push, (along - before) / dt, Math.min(1, dt * 6));
 		car.vx = sin * along + cos * sideways;
@@ -617,6 +779,7 @@ function startGame(THREE) {
 		// Lose the speed going into the wall, but keep sliding along it.
 		const hit = (car.vx * s.nx + car.vz * s.nz) * out;
 		if (hit > 0) {
+			if (car === player && hit > 3) sounds.crash(hit);
 			const scrape = Math.exp(-1.2 * dt);
 			car.vx = (car.vx - s.nx * out * hit) * scrape;
 			car.vz = (car.vz - s.nz * out * hit) * scrape;
@@ -635,11 +798,23 @@ function startGame(THREE) {
 		return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 	}
 
+	// Computer cars in the middle take the ramps; the outer ones go around.
+	function laneFor(car) {
+		const near = ramps.some((ramp) => {
+			const ahead = (((ramp.sample - car.sample) % SAMPLES) + SAMPLES) % SAMPLES;
+			return ahead * STEP < 60 || (SAMPLES - ahead) * STEP < 6;
+		});
+		const lane = car.lane * map.road;
+		if (!near) return lane;
+		return Math.abs(lane) < 2 ? lane * 0.8 : Math.sign(lane) * (RAMP.width / 2 + 1.7);
+	}
+
 	function computerInput(car, dt) {
 		const speed = Math.max(0, forwardSpeed(car));
 		const target = at(car.sample + (9 + speed * 0.4) / STEP);
-		const tx = target.x + target.nx * car.lane - car.x;
-		const tz = target.z + target.nz * car.lane - car.z;
+		const lane = laneFor(car);
+		const tx = target.x + target.nx * lane - car.x;
+		const tz = target.z + target.nz * lane - car.z;
 		const steer = clamp(angleBetween(car.heading, Math.atan2(tx, tz)) * 2.6, -1, 1);
 		const skill = car.place ? 0.6 : map.rivals * car.form; // finished cars cruise
 
@@ -664,7 +839,7 @@ function startGame(THREE) {
 			for (let j = i + 1; j < cars.length; j++) {
 				const a = cars[i];
 				const b = cars[j];
-				if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 30) continue;
+				if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 30 || Math.abs(a.y - b.y) > 1.1) continue;
 				for (const endA of [1.1, -1.1]) {
 					for (const endB of [1.1, -1.1]) {
 						const dx = b.x + Math.sin(b.heading) * endB - a.x - Math.sin(a.heading) * endA;
@@ -680,6 +855,7 @@ function startGame(THREE) {
 						b.z += nz * overlap / 2;
 						const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
 						if (closing <= 0) continue;
+						if (closing > 2 && (a === player || b === player)) sounds.crash(closing);
 						const push = closing * 0.65;
 						a.vx -= nx * push;
 						a.vz -= nz * push;
@@ -719,6 +895,7 @@ function startGame(THREE) {
 			car.sign.material = placeSigns[car.place - 1];
 			if (car === player) {
 				finishedAt = clock;
+				sounds.finish(car.place);
 				letGo();
 			} else if (!player.place) {
 				flash(`${car.spec.name} finished ${PLACES[car.place - 1]}`, 2, true);
@@ -749,7 +926,11 @@ function startGame(THREE) {
 	}
 
 	function toggleNitro() {
-		if (screen === 'race' && !player.place) player.nitroOn = !player.nitroOn && player.nitro > 0.15;
+		if (screen !== 'race' || player.place) return;
+		const turnOn = !player.nitroOn;
+		player.nitroOn = turnOn && player.nitro > 0.15;
+		if (player.nitroOn) sounds.nitro();
+		else if (turnOn) sounds.empty();
 	}
 
 	function backOnTrack() {
@@ -759,6 +940,7 @@ function startGame(THREE) {
 	}
 
 	window.addEventListener('keydown', (event) => {
+		if (event.code === 'KeyM' && !event.repeat) toggleSound();
 		if (screen === 'menu') return;
 		if (screen === 'results') {
 			// A key still held from the race must not press a button.
@@ -877,6 +1059,54 @@ function startGame(THREE) {
 		if (event.pointerType !== 'mouse') useControls('touch');
 	}, true);
 	useControls(window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys');
+
+	// ------------------------------------------------------------------
+	// Sound
+	// ------------------------------------------------------------------
+
+	for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(type, sounds.unlock, true);
+	document.addEventListener('visibilitychange', () => sounds.pause(document.hidden));
+
+	const soundButton = document.getElementById('sound');
+	function toggleSound() {
+		sounds.toggle();
+		showSoundState();
+	}
+	function showSoundState() {
+		soundButton.textContent = sounds.muted ? 'Sound off' : 'Sound on';
+	}
+	soundButton.addEventListener('click', toggleSound);
+	showSoundState();
+	document.addEventListener('change', sounds.click);
+	document.addEventListener('click', (event) => {
+		if (event.target.closest('button')) sounds.click();
+	});
+
+	// Tells the sound engine what the cars are doing. Runs once per frame.
+	function playDriving() {
+		const driving = screen === 'countdown' || screen === 'race';
+		const others = cars.filter((car) => car !== player)
+			.map((car) => ({ car, distance: Math.hypot(car.x - player.x, car.z - player.z) }))
+			.sort((a, b) => a.distance - b.distance);
+		const { car: rival, distance } = others[0];
+		// Which side the rival is on: -1 is left, 1 is right
+		const right = (player.x - rival.x) * Math.cos(player.heading) - (player.z - rival.z) * Math.sin(player.heading);
+		const speed = Math.abs(forwardSpeed(player));
+		const grass = Math.abs(player.side) > map.road + 0.8;
+		const braking = player.braking && speed > 14 ? 0.35 : 0;
+		sounds.update({
+			driving,
+			car: {
+				speed, grass,
+				pitch: player.spec.pitch,
+				gas: player.nitroOn || Boolean(player.place) || playerInput().gas,
+				nitro: player.nitroOn,
+				flying: player.flying,
+				skid: grass ? 0 : Math.max(braking, clamp((player.slip - 4) / 6, 0, 1)),
+			},
+			other: { speed: Math.abs(forwardSpeed(rival)), pitch: rival.spec.pitch, distance, pan: clamp(right / 12, -0.8, 0.8) },
+		});
+	}
 
 	// Keyboard and touch together
 	function playerInput() {
@@ -1062,6 +1292,7 @@ function startGame(THREE) {
 	const wantedEye = new THREE.Vector3();
 	const wantedLook = new THREE.Vector3();
 	let chaseHeading = 0;
+	let cameraHeight = 0;
 	const SHOW_OFF = 3.6; // metres the chosen car rolls forward on the start screen
 
 	function moveCamera(dt, time) {
@@ -1087,8 +1318,10 @@ function startGame(THREE) {
 			const sin = Math.sin(chaseHeading);
 			const cos = Math.cos(chaseHeading);
 			const pace = clamp(forwardSpeed(player) / TOP_SPEED, 0, 1);
-			wantedEye.set(player.x - sin * 7.6, 3.3, player.z - cos * 7.6);
-			wantedLook.set(player.x + sin * 6, 1.1, player.z + cos * 6);
+			// Rises with a jump, but a little less than the car, so the jump looks high.
+			cameraHeight += (player.y * 0.75 - cameraHeight) * (snapCamera ? 1 : 1 - Math.exp(-9 * dt));
+			wantedEye.set(player.x - sin * 7.6, 3.3 + cameraHeight, player.z - cos * 7.6);
+			wantedLook.set(player.x + sin * 6, 1.1 + cameraHeight, player.z + cos * 6);
 			follow = 0; // stay locked to the car; the heading does the smoothing
 			fov = 62 + pace * 14 + (player.nitroOn && !calm ? 14 : 0);
 		}
@@ -1116,17 +1349,23 @@ function startGame(THREE) {
 		clock += dt;
 		if (screen === 'countdown') {
 			if (clock < 3) {
-				showNotice(String(3 - Math.floor(clock)));
+				const count = String(3 - Math.floor(clock));
+				if (notice.textContent !== count) sounds.count();
+				showNotice(count);
 				return;
 			}
 			screen = 'race';
+			sounds.go();
 		}
 		for (const car of cars) {
 			const human = car === player && !player.place;
 			drive(car, human ? playerInput() : computerInput(car, dt), dt);
 		}
 		bumpCars();
-		for (const car of cars) followTrack(car, dt);
+		for (const car of cars) {
+			followTrack(car, dt);
+			climbAndFly(car, dt);
+		}
 
 		checkFinish();
 		if (screen === 'results') return;
@@ -1138,7 +1377,12 @@ function startGame(THREE) {
 		}
 
 		const nowOnLap = clamp(Math.floor(player.progress / SAMPLES) + 1, 1, map.laps);
-		if (nowOnLap > lap) flash(nowOnLap === map.laps ? 'Final lap!' : `Lap ${nowOnLap}`, 1.8, true);
+		if (nowOnLap > lap) {
+			const last = nowOnLap === map.laps;
+			flash(last ? 'Final lap!' : `Lap ${nowOnLap}`, 1.8, true);
+			if (last) sounds.finalLap();
+			else sounds.lap();
+		}
 		lap = Math.max(lap, nowOnLap);
 
 		const s = track[player.sample];
@@ -1151,16 +1395,17 @@ function startGame(THREE) {
 
 	function drawCars(dt) {
 		const behind = player.spec.rear - 0.9;
-		glow.position.set(player.x + Math.sin(player.heading) * behind, 1, player.z + Math.cos(player.heading) * behind);
+		glow.position.set(player.x + Math.sin(player.heading) * behind, player.y + 1, player.z + Math.cos(player.heading) * behind);
 		glow.intensity = player.nitroOn ? 12 + Math.random() * 5 : 0;
 		for (const car of cars) {
 			const speed = forwardSpeed(car);
 			const showOff = screen === 'menu' && car === player ? SHOW_OFF : 0;
 			car.showOff = screen === 'menu' ? lerp(car.showOff, showOff, 1 - Math.exp(-5 * dt)) : 0;
 			car.model.position.set(
-				car.x + Math.sin(car.heading) * car.showOff, 0, car.z + Math.cos(car.heading) * car.showOff,
+				car.x + Math.sin(car.heading) * car.showOff, car.y, car.z + Math.cos(car.heading) * car.showOff,
 			);
-			car.model.rotation.y = car.heading;
+			car.model.rotation.set(-car.tilt, car.heading, 0);
+			car.body.position.y = -car.squash;
 			// The body leans in corners and tips when speeding up or braking.
 			car.body.rotation.z = car.steer * clamp(speed / TOP_SPEED, 0, 1) * 0.05;
 			car.body.rotation.x = -clamp(car.push, -40, 40) * 0.0007;
@@ -1202,6 +1447,7 @@ function startGame(THREE) {
 			for (pending += dt; pending >= TICK; pending -= TICK) step(TICK);
 			updateHud();
 		}
+		playDriving();
 		drawCars(dt);
 		moveCamera(dt, now / 1000);
 		renderer.render(scene, camera);

@@ -73,6 +73,13 @@ h1 {
     gap: 1rem;
 }
 
+.menu-extras {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
 fieldset {
     margin: 0;
     padding: 0;
@@ -214,6 +221,21 @@ button:focus-visible {
 #start:disabled {
     background: #d8d2c2;
     cursor: default;
+}
+
+#sound {
+    padding: 0.45rem 0.9rem;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--cream);
+    background: var(--ink);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+#sound:hover {
+    background: #3a4560;
 }
 
 #controls,

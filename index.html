@@ -30,8 +30,11 @@
                 <div id="car-list"></div>
             </fieldset>
             <button id="start" type="submit" disabled>Loading…</button>
-            <p id="controls" class="keys-only"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> steer <kbd>Space</kbd> drift <kbd>X</kbd> nitrous</p>
-            <p id="touch-help" class="touch-only">Left stick steers. Right stick goes and brakes.</p>
+            <div class="menu-extras">
+                <p id="controls" class="keys-only"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> steer <kbd>Space</kbd> drift <kbd>X</kbd> nitrous</p>
+                <p id="touch-help" class="touch-only">Left stick steers. Right stick goes and brakes.</p>
+                <button id="sound" type="button">Sound on</button>
+            </div>
         </div>
     </form>
 
@@ -48,7 +51,7 @@
                 <div class="tank"><div id="nitro-fill"></div></div>
             </div>
         </div>
-        <p id="hint" class="keys-only"><kbd>R</kbd> back on track <kbd>Esc</kbd> menu</p>
+        <p id="hint" class="keys-only"><kbd>R</kbd> back on track <kbd>Esc</kbd> menu <kbd>M</kbd> sound</p>
         <p id="notice" role="status"></p>
 
         <div id="touch" class="touch-only">
@@ -78,6 +81,7 @@
     </section>
 
     <script src="cars.js"></script>
+    <script src="sounds.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

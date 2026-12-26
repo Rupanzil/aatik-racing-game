@@ -18,6 +18,7 @@ This repository is public, so never commit passwords, keys or personal details. 
 - `index.html`: the page, start screen, race display and touch controls
 - `style.css`: all styling, including tablet and phone layouts
 - `cars.js`: builds the 3D cars; colours, numbers and shapes are in `CAR_SPECS` at the top
-- `script.js`: maps, driving, rivals, laps, ranking, controls and camera; settings and `MAPS` are at the top
+- `sounds.js`: all sound effects, made in code with Web Audio (no audio files)
+- `script.js`: maps, ramps, driving, rivals, laps, ranking, controls and camera; settings and `MAPS` are at the top
 
-The game must keep working when `index.html` is opened straight from disk, so keep `cars.js` and `script.js` as ordinary scripts, not modules.
+The game must keep working when `index.html` is opened straight from disk, so keep the `.js` files as ordinary scripts, not modules.
