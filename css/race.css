@@ -1,0 +1,118 @@
+/* ---------- While driving ---------- */
+
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+}
+
+#speed {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.25rem;
+    padding: 0.4rem 1.1rem 0.9rem;
+    background: var(--ink);
+    border-bottom: 5px solid var(--car);
+    border-radius: 12px;
+}
+
+#nitro span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+}
+
+#nitro kbd {
+    margin: 0;
+}
+
+.tank {
+    height: 0.8rem;
+    margin-top: 0.4rem;
+    overflow: hidden;
+    background: #3a4560;
+    border-radius: 6px;
+}
+
+#nitro-fill {
+    height: 100%;
+    background: #3da5ff;
+    transform-origin: left;
+}
+
+#nitro.on #nitro-fill {
+    background: #a5e4ff;
+}
+
+#nitro.on span {
+    color: #a5e4ff;
+}
+
+#place,
+#race-info {
+    position: absolute;
+    top: 1.25rem;
+    margin: 0;
+    padding: 0.4rem 1.1rem 0.6rem;
+    background: var(--ink);
+    border-radius: 12px;
+}
+
+#place {
+    left: 1rem;
+}
+
+#place-value {
+    font-family: var(--display);
+    font-size: 2.6rem;
+}
+
+#race-info {
+    right: 1.5rem;
+    display: flex;
+    gap: 1.5rem;
+}
+
+#race-info dt {
+    font-size: 0.85rem;
+}
+
+#race-info dd {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.4rem;
+}
+
+#time-value {
+    min-width: 6ch;
+}
+
+#speed-value {
+    display: inline-block;
+    min-width: 3ch;
+    font-family: var(--display);
+    font-size: 2.6rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+#hint {
+    position: absolute;
+    left: 1rem;
+    bottom: 1.5rem;
+}
+
+#notice {
+    position: absolute;
+    inset: 29% 0 auto;
+    text-align: center;
+    font-family: var(--display);
+    font-size: clamp(3rem, 11vw, 8rem);
+    line-height: 1;
+    text-shadow: 0 0.06em 0 var(--ink);
+}
+
+#notice.small {
+    font-size: clamp(1.75rem, 5vw, 3.5rem);
+}

@@ -11,7 +11,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/menu.css">
+    <link rel="stylesheet" href="css/race.css">
+    <link rel="stylesheet" href="css/touch.css">
+    <link rel="stylesheet" href="css/results.css">
+    <link rel="stylesheet" href="css/screen-sizes.css">
 </head>
 <body data-screen="menu">
     <canvas id="game"></canvas>
@@ -80,8 +85,39 @@
         </div>
     </section>
 
-    <script src="cars.js"></script>
-    <script src="sounds.js"></script>
-    <script src="script.js"></script>
+    <script src="js/config/settings.js"></script>
+    <script src="js/config/maps.js"></script>
+    <script src="js/config/cars.js"></script>
+    <script src="js/lib/maths.js"></script>
+    <script src="js/lib/events.js"></script>
+    <script src="js/lib/graphics.js"></script>
+    <script src="js/game/ramps.js"></script>
+    <script src="js/game/track.js"></script>
+    <script src="js/game/car.js"></script>
+    <script src="js/game/driving.js"></script>
+    <script src="js/game/jumping.js"></script>
+    <script src="js/game/rivals.js"></script>
+    <script src="js/game/race.js"></script>
+    <script src="js/world/stage.js"></script>
+    <script src="js/world/road.js"></script>
+    <script src="js/world/ramp-models.js"></script>
+    <script src="js/world/plants.js"></script>
+    <script src="js/world/hills.js"></script>
+    <script src="js/world/start-area.js"></script>
+    <script src="js/world/world.js"></script>
+    <script src="js/ui/places.js"></script>
+    <script src="js/ui/menu.js"></script>
+    <script src="js/ui/hud.js"></script>
+    <script src="js/ui/results.js"></script>
+    <script src="js/ui/sound-button.js"></script>
+    <script src="js/cars/car-builder.js"></script>
+    <script src="js/cars/car-views.js"></script>
+    <script src="js/view/race-camera.js"></script>
+    <script src="js/controls/keyboard.js"></script>
+    <script src="js/controls/touch.js"></script>
+    <script src="js/controls/controls.js"></script>
+    <script src="js/audio/sounds.js"></script>
+    <script src="js/audio/race-sounds.js"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>

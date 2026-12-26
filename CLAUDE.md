@@ -13,12 +13,27 @@ Whenever a new change is made, commit it and push it to the remote (`origin`, br
 
 This repository is public, so never commit passwords, keys or personal details. If the push is rejected, pull the newer changes and sort out any conflicts. Never force-push.
 
-## Files
+## How the code is organised
 
-- `index.html`: the page, start screen, race display and touch controls
-- `style.css`: all styling, including tablet and phone layouts
-- `cars.js`: builds the 3D cars; colours, numbers and shapes are in `CAR_SPECS` at the top
-- `sounds.js`: all sound effects, made in code with Web Audio (no audio files)
-- `script.js`: maps, ramps (jump and barrel roll), driving, rivals, laps, ranking, controls and camera; settings and `MAPS` are at the top
+Each file does one job and says what it is at the top.
 
-The game must keep working when `index.html` is opened straight from disk, so keep the `.js` files as ordinary scripts, not modules.
+- `index.html`: the page. It lists every script in the order it loads.
+- `css/`: one stylesheet per screen; `screen-sizes.css` holds the tablet and phone layouts.
+- `js/main.js`: creates every part, joins them together and runs the loop.
+- `js/config/`: numbers to tune. `settings.js` (driving, nitrous, ramps, camera), `maps.js`, `cars.js`.
+- `js/game/`: the rules. Track shape, driving, jumping, rivals and the race itself. No drawing, page or sound code in here.
+- `js/world/`: draws a map. `world.js` calls one builder per thing (road, ramps, plants, hills, start area).
+- `js/cars/`: draws the cars.
+- `js/view/`: the camera.
+- `js/controls/`: keyboard and touch.
+- `js/audio/`: sound effects made in code (no audio files), and which one plays when.
+- `js/ui/`: start screen, race display and results.
+- `js/lib/`: small shared helpers.
+
+## Rules for new code
+
+- The game rules announce what happened with `events.emit('land', …)`; sounds, camera and messages listen with `events.on`. Rules never call them directly.
+- Give each file one job, and each function one short task with a clear name.
+- Put numbers someone might want to tune in `js/config/`.
+- Each file adds plain functions such as `createHud(…)`, and gets what it needs as arguments. Add new files to `index.html`.
+- The game must keep working when `index.html` is opened straight from disk, so keep the `.js` files as ordinary scripts, not modules.

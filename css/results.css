@@ -1,0 +1,91 @@
+/* ---------- Results ---------- */
+
+#results {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(1rem, 5vh, 3rem);
+    transform: translateX(-50%);
+    width: min(34rem, calc(100% - 2rem));
+    padding: 1.4rem 1.6rem 1.6rem;
+    text-align: center;
+    background: var(--ink);
+    border-radius: 18px;
+}
+
+#results h2 {
+    margin: 0 0 0.9rem;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(1.5rem, 5vw, 2.3rem);
+    line-height: 1.1;
+}
+
+#results-list {
+    margin: 0 0 1.2rem;
+    padding: 0;
+    list-style: none;
+}
+
+#results-list li {
+    display: grid;
+    grid-template-columns: 4.2rem 1fr auto;
+    align-items: center;
+    padding: 0.45rem 0.9rem;
+    text-align: left;
+    border-radius: 10px;
+}
+
+#results-list li.you {
+    color: var(--ink);
+    background: var(--cream);
+}
+
+#results-list span:first-child {
+    font-family: var(--display);
+    font-size: 1.3rem;
+}
+
+#results-list span:nth-child(2)::before {
+    content: '';
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-right: 0.6rem;
+    border-radius: 50%;
+    background: var(--swatch);
+    vertical-align: -0.08em;
+}
+
+#results-list span:last-child {
+    font-variant-numeric: tabular-nums;
+}
+
+.results-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+}
+
+.results-buttons button {
+    padding: 0.7rem 1.3rem;
+    font: inherit;
+    color: var(--ink);
+    background: #ffc72e;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.results-buttons button:hover {
+    background: #ffd65f;
+}
+
+#to-menu {
+    color: var(--cream);
+    background: #3a4560;
+}
+
+#to-menu:hover {
+    background: #4a5777;
+}

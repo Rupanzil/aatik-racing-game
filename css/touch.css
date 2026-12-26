@@ -1,0 +1,189 @@
+/* ---------- Touch controls ---------- */
+
+body[data-controls='keys'] .touch-only,
+body[data-controls='touch'] .keys-only {
+    display: none;
+}
+
+#touch-help {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.9rem;
+    background: var(--ink);
+    border-radius: 10px;
+}
+
+#hud,
+#touch {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#touch {
+    --stick: clamp(7.5rem, 24vmin, 11.5rem);
+    --button: clamp(4.4rem, 13vmin, 6.4rem);
+    --left: max(1.5rem, env(safe-area-inset-left));
+    --right: max(1.5rem, env(safe-area-inset-right));
+    --bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+#touch button {
+    pointer-events: auto;
+    font: inherit;
+    color: var(--cream);
+    border: none;
+    touch-action: none;
+}
+
+.stick-zone {
+    position: absolute;
+    bottom: 0;
+    width: 42%;
+    height: 62%;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+#steer-zone {
+    left: 0;
+}
+
+#pedal-zone {
+    right: 0;
+}
+
+.stick {
+    position: absolute;
+    bottom: var(--bottom);
+    width: var(--stick);
+    height: var(--stick);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem;
+    font-size: 0.9rem;
+    background: rgba(28, 36, 54, 0.55);
+    border: 3px solid rgba(255, 246, 227, 0.75);
+    border-radius: 50%;
+}
+
+.stick.sideways {
+    flex-direction: row;
+    font-size: 1.1rem;
+}
+
+.stick.held {
+    background: rgba(28, 36, 54, 0.75);
+    border-color: var(--cream);
+}
+
+.stick i {
+    font-style: normal;
+}
+
+#steer-zone .stick {
+    left: var(--left);
+}
+
+#pedal-zone .stick {
+    right: var(--right);
+}
+
+.knob {
+    position: absolute;
+    inset: 29%;
+    background: var(--cream);
+    border-radius: 50%;
+    box-shadow: 0 3px 0 var(--ink);
+}
+
+.touch-button {
+    position: absolute;
+    width: var(--button);
+    height: var(--button);
+    padding: 0;
+    border-radius: 50%;
+}
+
+#touch .touch-button {
+    font-size: clamp(0.8rem, 2.2vmin, 1.05rem);
+}
+
+/* The ring around the nitrous button shows how much is left. */
+#touch-nitro {
+    right: calc(var(--right) + (var(--stick) - var(--button)) / 2);
+    bottom: calc(var(--bottom) + var(--stick) + 0.9rem);
+    background:
+        radial-gradient(circle, #1558c9 62%, transparent 63%),
+        conic-gradient(#8fdcff var(--fill, 360deg), var(--ink) 0);
+}
+
+#touch-nitro.on {
+    background:
+        radial-gradient(circle, #2f9dff 62%, transparent 63%),
+        conic-gradient(var(--cream) var(--fill, 360deg), var(--ink) 0);
+}
+
+#touch-nitro.empty {
+    opacity: 0.65;
+}
+
+#touch-drift {
+    right: calc(var(--right) + var(--stick) + 0.9rem);
+    bottom: var(--bottom);
+    background: var(--ink);
+    box-shadow: inset 0 0 0 4px #ffc72e;
+}
+
+#touch-drift:active {
+    color: var(--ink);
+    background: #ffc72e;
+}
+
+#touch-menu {
+    position: absolute;
+    top: max(1.25rem, env(safe-area-inset-top));
+    left: 50%;
+    display: flex;
+    gap: 0.6rem;
+    transform: translateX(-50%);
+}
+
+#touch-menu button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    white-space: nowrap;
+    background: var(--ink);
+    border-radius: 10px;
+}
+
+/* The speed moves under the lap panel, so nothing covers the car. Its nitrous
+   bar is not needed: the ring on the button shows the same thing. */
+body[data-controls='touch'] #speed {
+    top: calc(max(1.25rem, env(safe-area-inset-top)) + 4.7rem);
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: auto;
+    padding: 0.1rem 1.1rem 0.4rem;
+}
+
+body[data-controls='touch'] #speed-value {
+    font-size: 1.9rem;
+}
+
+body[data-controls='touch'] #nitro {
+    display: none;
+}
+
+body[data-controls='touch'] :is(#place, #race-info) {
+    top: max(1.25rem, env(safe-area-inset-top));
+}
+
+body[data-controls='touch'] #place {
+    left: max(1rem, env(safe-area-inset-left));
+}
+
+body[data-controls='touch'] #race-info {
+    right: max(1rem, env(safe-area-inset-right));
+}
