@@ -42,6 +42,7 @@ function createGraphics(THREE) {
 			thing.geometry?.dispose();
 			for (const material of [thing.material || []].flat()) {
 				material.map?.dispose();
+				material.normalMap?.dispose();
 				material.dispose();
 			}
 			if (thing.isInstancedMesh) thing.dispose();

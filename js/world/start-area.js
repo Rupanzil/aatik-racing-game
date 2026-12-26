@@ -6,7 +6,7 @@ const GANTRY = 16; // metres past the line, so the sign never blocks the start s
 function addStartArea(kit, track) {
 	const s = track.samples[0];
 	const area = new kit.THREE.Group();
-	area.position.set(s.x, 0, s.z);
+	area.position.set(s.x, s.y, s.z);
 	area.rotation.y = Math.atan2(s.tx, s.tz);
 	kit.group.add(area);
 	addStartLine(kit, area, track.map);

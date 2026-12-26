@@ -34,7 +34,7 @@ function createCarViews(graphics, scene, race) {
 	function placeGlow() {
 		const { player } = race;
 		const behind = player.spec.rear - 0.9;
-		glow.position.set(player.x + Math.sin(player.heading) * behind, player.y + 1, player.z + Math.cos(player.heading) * behind);
+		glow.position.set(player.x + Math.sin(player.heading) * behind, player.ground + player.y + 1, player.z + Math.cos(player.heading) * behind);
 		glow.intensity = player.nitroOn ? 12 + Math.random() * 5 : 0;
 	}
 
@@ -50,10 +50,13 @@ function createCarViews(graphics, scene, race) {
 		const cos = Math.cos(car.heading);
 		model.position.set(
 			car.x + sin * view.showOff + cos * aside,
-			car.y + middle * (1 - Math.cos(car.roll)),
+			car.ground + car.y + middle * (1 - Math.cos(car.roll)),
 			car.z + cos * view.showOff - sin * aside,
 		);
-		model.rotation.set(-car.tilt, car.heading, car.roll);
+		// Follow the hill: nose up when climbing, leaning when parked across it.
+		const s = race.track.samples[car.sample];
+		const leftUp = s.slope * (cos * s.tx - sin * s.tz);
+		model.rotation.set(-car.tilt - Math.atan(car.slope), car.heading, car.roll + Math.atan(leftUp));
 	}
 
 	// The body leans in corners and tips when speeding up or braking.

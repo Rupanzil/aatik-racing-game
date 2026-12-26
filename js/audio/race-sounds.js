@@ -12,6 +12,9 @@ function createRaceSounds(sounds, race, events) {
 	events.on('crash', ({ cars, force }) => {
 		if (cars.includes(race.player)) sounds.crash(force);
 	});
+	events.on('splash', ({ car, force }) => {
+		if (car === race.player) sounds.splash(force);
+	});
 	events.on('takeOff', ({ car }) => {
 		if (car !== race.player) return;
 		if (car.rollTime) sounds.roll(car.rollTime);
@@ -35,10 +38,13 @@ function createRaceSounds(sounds, race, events) {
 
 	function playerSound(player) {
 		const speed = Math.abs(forwardSpeed(player));
-		const grass = onGrass(player, race.track);
+		const grass = player.surface === 'grass';
 		const braking = player.braking && speed > 14 ? 0.35 : 0;
 		return {
 			speed, grass,
+			gravel: player.surface === 'gravel',
+			water: player.surface === 'water',
+			echo: race.track.samples[player.sample].cover,
 			pitch: player.spec.pitch,
 			gas: player.nitroOn || Boolean(player.place) || race.readControls().gas,
 			nitro: player.nitroOn,

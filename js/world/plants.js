@@ -34,20 +34,19 @@ function addPlants(kit, track) {
 	}
 }
 
-function plantSpots({ THREE, random }, track) {
+function plantSpots({ THREE, random, land }, track) {
 	const { wall } = track.map;
 	const spots = [];
 	// Keep a clearing around the grandstand beside the start line.
-	const start = track.samples[0];
-	const standX = start.x + start.nx * (wall + 8) + start.tx * 14;
-	const standZ = start.z + start.nz * (wall + 8) + start.tz * 14;
+	const stand = grandstandSpot(track);
 	const spot = new THREE.Object3D();
 	while (spots.length < 340) {
 		const x = (random() - 0.5) * 520;
 		const z = (random() - 0.5) * 440;
-		if (Math.hypot(x - standX, z - standZ) < 30) continue;
+		if (Math.hypot(x - stand.x, z - stand.z) < 30) continue;
 		if (track.distanceTo(x, z) < wall + 6) continue;
-		spot.position.set(x, 0, z);
+		if (land.river.distanceTo(x, z) < 10 || nearTunnel(track, x, z, 4)) continue;
+		spot.position.set(x, land.heightAt(x, z) - 0.25, z);
 		spot.rotation.y = random() * Math.PI * 2;
 		spot.scale.setScalar(0.8 + random() * 0.9);
 		spot.updateMatrix();

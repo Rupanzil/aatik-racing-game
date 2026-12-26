@@ -20,7 +20,8 @@ function startGame(THREE) {
 	const stage = createStage(graphics, document.getElementById('game'));
 	const world = createWorld(graphics, stage.scene);
 	const carViews = createCarViews(graphics, stage.scene, race);
-	const camera = createRaceCamera(THREE, stage.camera, race, events);
+	const camera = createRaceCamera(THREE, stage.camera, race, events, world.heightAt);
+	const spray = createSpray(graphics, stage, race, events);
 
 	// What you hear
 	const sounds = createSounds();
@@ -65,8 +66,9 @@ function startGame(THREE) {
 		const track = createTrack(THREE, map);
 		menu.selectMap(i);
 		stage.dress(map.look);
-		carViews.reflect(stage.reflectionOf(map.look));
-		world.build(track);
+		const reflection = stage.reflectionOf(map.look);
+		carViews.reflect(reflection);
+		world.build(track, reflection);
 		race.setTrack(track);
 	}
 
@@ -93,9 +95,11 @@ function startGame(THREE) {
 			}
 			hud.update();
 			raceSounds.update();
+			world.update(dt);
 			carViews.update(dt);
+			spray.update(dt);
 			camera.update(dt, now / 1000);
-			stage.follow(race.player);
+			stage.follow(race.player, race.track, dt);
 			stage.render();
 		});
 	}

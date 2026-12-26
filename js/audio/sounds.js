@@ -11,6 +11,7 @@ function createSounds() {
 	let engine;
 	let rival;
 	let layers;
+	let echo;
 	let lastCrash = 0;
 	let muted = false;
 	try {
@@ -34,6 +35,7 @@ function createSounds() {
 		limiter.threshold.value = -14;
 		limiter.ratio.value = 8;
 		master.connect(limiter).connect(ctx.destination);
+		echo = makeEcho(limiter);
 
 		noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
 		const data = noise.getChannelData(0);
@@ -47,6 +49,8 @@ function createSounds() {
 			wind: makeLayer('bandpass', 600, 0.6),
 			nitro: makeLayer('bandpass', 1100, 0.7),
 			roar: makeLayer('lowpass', 180, 2),
+			gravel: makeLayer('bandpass', 700, 0.8),
+			water: makeLayer('bandpass', 1000, 0.5),
 		};
 	}
 
@@ -93,6 +97,19 @@ function createSounds() {
 		return { filter, gain };
 	}
 
+	// Sound bouncing off tunnel walls: a copy that comes back late, again and again.
+	function makeEcho(output) {
+		const send = ctx.createGain();
+		const delay = ctx.createDelay(0.5);
+		const again = ctx.createGain();
+		send.gain.value = 0;
+		delay.delayTime.value = 0.085;
+		again.gain.value = 0.5;
+		master.connect(send).connect(delay).connect(output);
+		delay.connect(again).connect(delay);
+		return send;
+	}
+
 	const ease = (param, value, time = 0.06) => param.setTargetAtTime(value, ctx.currentTime, time);
 
 	// The engine climbs through each gear, then drops back as the next one starts.
@@ -116,6 +133,7 @@ function createSounds() {
 		if (!driving) {
 			for (const voice of [engine, rival]) ease(voice.gain.gain, 0, 0.1);
 			for (const layer of Object.values(layers)) ease(layer.gain.gain, 0, 0.08);
+			ease(echo.gain, 0);
 			return;
 		}
 		const pace = Math.min(1.4, car.speed / 46);
@@ -128,6 +146,10 @@ function createSounds() {
 		ease(layers.skid.gain.gain, car.flying ? 0 : 0.34 * car.skid);
 		ease(layers.skid.filter.frequency, 1250 + 500 * car.skid);
 		ease(layers.grass.gain.gain, car.grass && !car.flying ? 0.9 * Math.min(1, car.speed / 14) : 0);
+		const rolling = car.flying ? 0 : Math.min(1, car.speed / 20);
+		ease(layers.gravel.gain.gain, car.gravel ? 0.55 * rolling : 0);
+		ease(layers.water.gain.gain, car.water ? 0.7 * rolling : 0, 0.1);
+		ease(echo.gain, 0.5 * car.echo, 0.1);
 		ease(layers.wind.gain.gain, 0.09 * pace * pace + (car.flying ? 0.12 : 0), 0.12);
 		ease(layers.wind.filter.frequency, 400 + 700 * pace, 0.12);
 		ease(layers.nitro.gain.gain, car.nitro ? 0.3 : 0, 0.07);
@@ -239,6 +261,12 @@ function createSounds() {
 		reward() {
 			note(784, 0.05, 0.12, 0.3);
 			note(1175, 0.14, 0.25, 0.3);
+		},
+		splash(force) {
+			const level = Math.min(1, 0.3 + force / 40);
+			hiss('bandpass', 500, 2600, 0.35, level, { q: 0.5 });
+			hiss('bandpass', 2600, 700, 0.9, 0.7 * level, { q: 0.4, delay: 0.12 });
+			tone(120, 50, 0.25, 0.4 * level);
 		},
 		crash(force) {
 			if (!ctx || ctx.currentTime - lastCrash < 0.16) return;

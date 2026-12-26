@@ -32,9 +32,8 @@ function driveOnGround(car, input, track, dt) {
 	// Split the velocity into along-the-car and sideways parts.
 	const sin = Math.sin(car.heading);
 	const cos = Math.cos(car.heading);
-	const grass = onGrass(car, track);
-	const along = newSpeed(car, input, car.vx * sin + car.vz * cos, grass, dt);
-	const grip = input.drift ? 2 : grass ? 4 : track.map.grip;
+	const along = newSpeed(car, input, car.vx * sin + car.vz * cos, dt);
+	const grip = input.drift ? 2 : car.surface === 'grass' ? 4 : track.map.grip * SURFACES[car.surface].grip;
 	const sideways = (car.vx * cos - car.vz * sin) * Math.exp(-grip * dt);
 
 	car.slip = Math.abs(sideways);
@@ -45,9 +44,10 @@ function driveOnGround(car, input, track, dt) {
 }
 
 // The forward speed after this step of gas, brakes and drag.
-function newSpeed(car, input, along, grass, dt) {
+function newSpeed(car, input, along, dt) {
+	const grass = car.surface === 'grass';
 	const boost = car.nitroOn ? NITRO.boost : 1;
-	const top = (grass ? DRIVING.grassSpeed : DRIVING.topSpeed) * (input.limit || 1) * boost;
+	const top = topSpeed(car) * (input.limit || 1) * boost;
 	if (input.brake) {
 		if (along > 0.5) along -= DRIVING.braking * dt;
 		else along = Math.max(along - DRIVING.acceleration * 0.5 * dt, -DRIVING.reverseSpeed);
@@ -59,7 +59,16 @@ function newSpeed(car, input, along, grass, dt) {
 	}
 	if (along > top) along = Math.max(top, along - (grass ? 30 : 12) * dt);
 	if (input.drift) along *= Math.exp(-0.35 * dt);
+	if (!grass) along *= Math.exp(-SURFACES[car.surface].drag * dt);
+	// Slopes pull on a moving car, but one that is parked stays where it is.
+	if (input.gas || Math.abs(along) > 0.5) along -= DRIVING.hillPull * car.slope * dt;
 	return along;
+}
+
+// Going downhill, a car can go faster than usual.
+function topSpeed(car) {
+	if (car.surface === 'grass') return DRIVING.grassSpeed;
+	return DRIVING.topSpeed * SURFACES[car.surface].speed * (1 + 0.5 * Math.max(0, -car.slope));
 }
 
 // Works out where a car is on the track and keeps it inside the walls.
@@ -67,8 +76,14 @@ function followTrack(car, track, events, dt) {
 	findSample(car, track);
 	const s = track.samples[car.sample];
 	car.side = (car.x - s.x) * s.nx + (car.z - s.z) * s.nz;
-	const limit = track.map.wall - 1.2;
+	const limit = s.wall - 1.2;
 	if (Math.abs(car.side) > limit) slideAlongWall(car, s, limit, events, dt);
+
+	const before = car.surface;
+	feelGround(car, track);
+	if (car.surface === 'water' && before !== 'water' && !car.flying) {
+		events.emit('splash', { car, force: Math.abs(forwardSpeed(car)) });
+	}
 }
 
 function findSample(car, track) {

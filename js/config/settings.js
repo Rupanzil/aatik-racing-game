@@ -8,6 +8,15 @@ const DRIVING = {
 	acceleration: 22,
 	braking: 38,
 	turnRate: 2.0,
+	hillPull: 14, // how strongly slopes slow the car going up and speed it up going down
+};
+
+// How each surface feels. grip and speed are compared with normal road; drag
+// slows the car down all the time it is on it.
+const SURFACES = {
+	road: { grip: 1, speed: 1, drag: 0 },
+	gravel: { grip: 0.6, speed: 0.93, drag: 0 },
+	water: { grip: 0.75, speed: 1, drag: 0.7 },
 };
 
 const NITRO = {
@@ -40,6 +49,7 @@ const CAMERA = {
 	shake: 1, // crashes, hard landings and the rumble at top speed
 	drop: 0.9, // metres it drops during a jump, so the jump looks higher
 	pullBack: 2.6, // extra metres of distance during a barrel roll
+	hills: 0.7, // how much it tips up and down with the road
 };
 
 const COUNTDOWN = 3;

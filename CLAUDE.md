@@ -22,13 +22,18 @@ Each file does one job and says what it is at the top.
 - `js/main.js`: creates every part, joins them together and runs the loop.
 - `js/config/`: numbers to tune. `settings.js` (driving, nitrous, ramps, camera), `maps.js`, `cars.js`.
 - `js/game/`: the rules. Track shape, driving, jumping, rivals and the race itself. No drawing, page or sound code in here.
-- `js/world/`: draws a map. `world.js` calls one builder per thing (road, ramps, plants, hills, start area).
+- `js/world/`: draws a map. `world.js` calls one builder per thing (ground, road, tunnels, water, ramps, plants, hills, start area). `land.js` works out the shape of the land; `strips.js` makes anything long that follows the track.
 - `js/cars/`: draws the cars.
-- `js/view/`: the camera.
+- `js/view/`: the camera, and the water and dust that cars throw up.
 - `js/controls/`: keyboard and touch.
 - `js/audio/`: sound effects made in code (no audio files), and which one plays when.
 - `js/ui/`: start screen, race display and results.
 - `js/lib/`: small shared helpers.
+
+## Heights
+
+- A car's `y` is its height above the road. `ground` is the road's own height there. Add them to get where it is in the world.
+- Each map's `heights`, `tunnels`, `gravel` and `river` are in `js/config/maps.js`. The river is always at height 0.
 
 ## Rules for new code
 

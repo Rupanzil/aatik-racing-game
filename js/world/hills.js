@@ -8,7 +8,7 @@ function addHills({ THREE, group, random, lambert }, track) {
 		const height = 45 + random() * 65;
 		const radius = 80 + random() * 50;
 		const hill = new THREE.Group();
-		hill.position.set(Math.cos(angle) * distance, -3, Math.sin(angle) * distance);
+		hill.position.set(Math.cos(angle) * distance, -1, Math.sin(angle) * distance);
 		hill.rotation.y = random() * 3;
 		const rock = lambert(hills[i % 2]);
 		if (plants === 'desert') {

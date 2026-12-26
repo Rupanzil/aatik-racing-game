@@ -1,7 +1,7 @@
 // The camera: beside the car on the start screen, behind it in the race, and
 // circling it at the end.
 
-function createRaceCamera(THREE, camera, race, events) {
+function createRaceCamera(THREE, camera, race, events, heightAt) {
 	const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const eye = new THREE.Vector3();
 	const look = new THREE.Vector3();
@@ -12,6 +12,7 @@ function createRaceCamera(THREE, camera, race, events) {
 	let chaseHeading = 0;
 	let cameraHeight = 0;
 	let lookHeight = 0;
+	let climb = 0; // how steep the road is, catching up slowly
 	let gap = 0; // extra metres between the camera and the car
 	let bending = 0; // -1 in a hard right turn to 1 in a hard left turn
 	let shake = 0; // 1 is a big crash; fades away by itself
@@ -20,6 +21,9 @@ function createRaceCamera(THREE, camera, race, events) {
 	events.on('reset', () => { snap = true; });
 	events.on('crash', ({ cars, force }) => {
 		if (cars.includes(race.player)) shake = Math.max(shake, Math.min(1, force / 20));
+	});
+	events.on('splash', ({ car, force }) => {
+		if (car === race.player) shake = Math.max(shake, clamp(force / 90, 0, 0.4));
 	});
 	events.on('land', ({ car, force }) => {
 		if (car !== race.player) return;
@@ -36,8 +40,8 @@ function createRaceCamera(THREE, camera, race, events) {
 		const swing = player.heading + 0.42 + (calm ? 0 : Math.sin(time * 0.35) * 0.2);
 		const x = player.x + Math.sin(player.heading) * SHOW_OFF;
 		const z = player.z + Math.cos(player.heading) * SHOW_OFF;
-		wantedEye.set(x + Math.sin(swing) * 9, 2.5, z + Math.cos(swing) * 9);
-		wantedLook.set(x, 1.05, z);
+		wantedEye.set(x + Math.sin(swing) * 9, player.ground + 2.5, z + Math.cos(swing) * 9);
+		wantedLook.set(x, player.ground + 1.05, z);
 		return { fov: 50, glide: 4 };
 	}
 
@@ -45,8 +49,9 @@ function createRaceCamera(THREE, camera, race, events) {
 	function resultsView() {
 		const { player } = race;
 		const angle = player.heading + 0.6 + (calm ? 0 : (race.clock - race.finishedAt) * 0.25);
-		wantedEye.set(player.x + Math.sin(angle) * 11, 3.6, player.z + Math.cos(angle) * 11);
-		wantedLook.set(player.x, -0.7, player.z); // looking low keeps the car above the results panel
+		wantedEye.set(player.x + Math.sin(angle) * 11, player.ground + 3.6, player.z + Math.cos(angle) * 11);
+		wantedLook.set(player.x, player.ground - 0.7, player.z); // looking low keeps the car above the results panel
+		stayClear();
 		return { fov: 50 };
 	}
 
@@ -68,8 +73,11 @@ function createRaceCamera(THREE, camera, race, events) {
 		const cos = Math.cos(chaseHeading);
 		const back = CAMERA.distance + gap;
 		const aside = bending * CAMERA.look;
-		wantedEye.set(player.x - sin * back, 3.3 + cameraHeight - dip, player.z - cos * back);
-		wantedLook.set(player.x + sin * 6 + cos * aside, 1.1 + lookHeight - dip * 0.6, player.z + cos * 6 - sin * aside);
+		const eyeHeight = player.ground + 3.3 + cameraHeight - dip - climb * back * CAMERA.hills;
+		const lookAt = player.ground + 1.1 + lookHeight - dip * 0.6 + climb * 6 * CAMERA.hills;
+		wantedEye.set(player.x - sin * back, eyeHeight, player.z - cos * back);
+		wantedLook.set(player.x + sin * 6 + cos * aside, lookAt, player.z + cos * 6 - sin * aside);
+		stayClear();
 
 		const rumble = player.flying ? 0 : clamp((speed / DRIVING.topSpeed - 0.8) * 0.16, 0, 0.09);
 		return {
@@ -103,7 +111,27 @@ function createRaceCamera(THREE, camera, race, events) {
 		const drop = player.flying && !calm ? CAMERA.drop : 0;
 		cameraHeight += (player.y * 0.75 - drop - cameraHeight) * ease(drop ? 5 : 9);
 		lookHeight += (player.y * 0.75 - lookHeight) * ease(9);
+		climb += (player.slope - climb) * ease(4);
 	}
+
+	// Keeps the camera out of the ground, and inside the walls of a tunnel.
+	function stayClear() {
+		const { player, track } = race;
+		let s = track.samples[player.sample];
+		const far = Math.ceil(16 / track.step);
+		for (let k = -far; k <= far; k++) {
+			const other = track.at(player.sample + k);
+			if (distanceFrom(other) < distanceFrom(s)) s = other;
+		}
+		const side = (wantedEye.x - s.x) * s.nx + (wantedEye.z - s.z) * s.nz;
+		const limit = s.wall - 0.7 + (1 - s.cover) * 14;
+		const inside = clamp(side, -limit, limit) - side;
+		wantedEye.x += s.nx * inside;
+		wantedEye.z += s.nz * inside;
+		if (s.cover < 1) wantedEye.y = Math.max(wantedEye.y, heightAt(wantedEye.x, wantedEye.z) + 1.4);
+	}
+
+	const distanceFrom = (s) => (s.x - wantedEye.x) ** 2 + (s.z - wantedEye.z) ** 2;
 
 	function chooseView(dt, time) {
 		if (race.stage === 'menu') return menuView(time);

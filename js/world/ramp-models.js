@@ -1,10 +1,10 @@
 // Draws the ramps from js/game/ramps.js.
 
 function addRampModels(kit, track) {
-	for (const ramp of track.ramps) addRampModel(kit, ramp);
+	for (const ramp of track.ramps) addRampModel(kit, track, ramp);
 }
 
-function addRampModel(kit, ramp) {
+function addRampModel(kit, track, ramp) {
 	const group = new kit.THREE.Group();
 	group.position.set(ramp.x, 0, ramp.z);
 	group.rotation.y = Math.atan2(ramp.tx, ramp.tz);
@@ -12,6 +12,25 @@ function addRampModel(kit, ramp) {
 	addRampBlock(kit, group, ramp);
 	addRampTop(kit, group, ramp);
 	addRampArrows(kit, group, ramp);
+	layOnRoad(group, track, ramp);
+}
+
+// Bends a flat model so it follows the road underneath.
+function layOnRoad(group, track, ramp) {
+	group.updateMatrixWorld();
+	for (const mesh of group.children) {
+		const corners = mesh.geometry.attributes.position;
+		for (let i = 0; i < corners.count; i++) {
+			const across = corners.getX(i);
+			const along = corners.getZ(i) + mesh.position.z;
+			const x = ramp.x + ramp.tz * across + ramp.tx * along;
+			const z = ramp.z - ramp.tx * across + ramp.tz * along;
+			const sample = ramp.sample - Math.round((ramp.length - along) / track.step);
+			corners.setY(i, corners.getY(i) + track.heightAt(sample, x, z));
+		}
+		mesh.geometry.computeVertexNormals();
+		mesh.geometry.computeBoundingSphere();
+	}
 }
 
 // How much higher the surface is at one side, because the ramp leans over.

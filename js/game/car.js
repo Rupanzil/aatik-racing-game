@@ -18,7 +18,9 @@ function createCar(spec, i) {
 		slip: 0, // sideways sliding speed
 		nitro: 1, nitroOn: false, // tank from 0 to 1
 
-		y: 0, rise: 0, tilt: 0, squash: 0, // height, climbing speed, nose up or down, springs
+		ground: 0, slope: 0, // height of the road here, and how steeply the car is climbing it
+		surface: 'road', // 'road', 'gravel', 'water' or 'grass'
+		y: 0, rise: 0, tilt: 0, squash: 0, // height above the road, climbing speed, nose up or down, springs
 		flying: false, airTime: 0,
 		roll: 0, rollTime: 0, rollFrom: 0, // for barrel rolls
 		ramp: null, lastRamp: null,
@@ -29,8 +31,6 @@ function createCar(spec, i) {
 }
 
 const forwardSpeed = (car) => car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
-
-const onGrass = (car, track) => Math.abs(car.side) > track.map.road + 0.8;
 
 // Puts a car down standing still, facing along the track.
 function placeOnTrack(car, track, sample, side) {
@@ -46,6 +46,17 @@ function placeOnTrack(car, track, sample, side) {
 		y: 0, rise: 0, tilt: 0, squash: 0, roll: 0, rollTime: 0,
 		ramp: null, lastRamp: null,
 	});
+	feelGround(car, track);
+}
+
+// Works out what is under the car: how high, how steep and what it is made of.
+function feelGround(car, track) {
+	const s = track.samples[car.sample];
+	const facing = Math.sin(car.heading) * s.tx + Math.cos(car.heading) * s.tz;
+	const offRoad = Math.abs(car.side) > track.map.road + 0.8;
+	car.ground = track.heightAt(car.sample, car.x, car.z);
+	car.slope = s.slope * facing;
+	car.surface = offRoad && s.surface !== 'water' ? 'grass' : s.surface;
 }
 
 function lineUp(cars, track) {

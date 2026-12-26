@@ -1,7 +1,7 @@
-// What every map shares: the renderer, lights, sky and ground, in the map's colours.
+// What every map shares: the renderer, lights and sky, in the map's colours.
 
 function createStage(graphics, canvas) {
-	const { THREE, lambert, canvasTexture } = graphics;
+	const { THREE, canvasTexture } = graphics;
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 	renderer.shadowMap.enabled = true;
 
@@ -23,22 +23,22 @@ function createStage(graphics, canvas) {
 		new THREE.SphereGeometry(900, 24, 16),
 		new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }),
 	);
-	const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 48), lambert('#ffffff'));
-	ground.rotation.x = -Math.PI / 2;
-	ground.position.y = -0.08;
-	ground.receiveShadow = true;
-	scene.add(daylight, sun, sun.target, sky, ground);
+	// In a tunnel, light comes from the nearest lamp.
+	const lamp = new THREE.PointLight('#ffe2a8', 0, 22, 1.2);
+	scene.add(daylight, sun, sun.target, sky, lamp);
+
+	let brightness = 1;
+	let indoors = 0; // 1 when the player is deep in a tunnel
 
 	const mirror = createMirror(THREE, renderer, sunOffset);
 
-	// Changes the sky, light and ground to a map's colours.
+	// Changes the sky and light to a map's colours.
 	function dress(look) {
 		paintSky(look.sky);
 		scene.fog.color.set(look.sky[2]);
-		ground.material.color.set(look.ground);
 		daylight.color.set(look.light[0]);
 		daylight.groundColor.set(look.light[1]);
-		daylight.intensity = look.light[2];
+		brightness = look.light[2];
 		sun.color.set(look.sun[0]);
 		sun.intensity = look.sun[1];
 	}
@@ -57,10 +57,21 @@ function createStage(graphics, canvas) {
 	}
 
 	// The sky stays around the camera, and the sun's shadows around the player.
-	function follow(player) {
-		sky.position.set(camera.position.x, 0, camera.position.z);
-		sun.target.position.set(player.x, 0, player.z);
+	function follow(player, track, dt) {
+		sky.position.copy(camera.position);
+		sun.target.position.set(player.x, player.ground, player.z);
 		sun.position.copy(sun.target.position).add(sunOffset);
+		followIndoors(player, track, dt);
+	}
+
+	function followIndoors(player, track, dt) {
+		const { cover } = track.samples[player.sample];
+		indoors += ((cover === 1 ? 1 : 0) - indoors) * easing(7, dt);
+		daylight.intensity = brightness * (1 - 0.5 * indoors);
+		const every = lampEvery(track);
+		const { x, y, z } = track.at(Math.round(player.sample / every) * every);
+		lamp.position.set(x, y + 5, z);
+		lamp.intensity = 38 * indoors;
 	}
 
 	function resize() {

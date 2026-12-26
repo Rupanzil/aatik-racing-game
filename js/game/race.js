@@ -1,7 +1,7 @@
 // The rules of a race: countdown, laps, places and the finish.
 //
 // It knows nothing about the screen or sounds. It announces what happens:
-//   stage, countdown, go, lap, finish, nitro, nitroEmpty, reset, crash, takeOff, land
+//   stage, countdown, go, lap, finish, nitro, nitroEmpty, reset, crash, splash, takeOff, land
 
 function createRace(cars, events) {
 	const race = {
