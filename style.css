@@ -242,14 +242,14 @@ button:focus-visible {
     border-radius: 12px;
 }
 
-#turbo span {
+#nitro span {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     font-size: 0.85rem;
 }
 
-#turbo kbd {
+#nitro kbd {
     margin: 0;
 }
 
@@ -261,18 +261,18 @@ button:focus-visible {
     border-radius: 6px;
 }
 
-#turbo-fill {
+#nitro-fill {
     height: 100%;
-    background: #ffc72e;
+    background: #3da5ff;
     transform-origin: left;
 }
 
-#turbo.on #turbo-fill {
-    background: #ff7a1a;
+#nitro.on #nitro-fill {
+    background: #a5e4ff;
 }
 
-#turbo.on span {
-    color: #ffb27a;
+#nitro.on span {
+    color: #a5e4ff;
 }
 
 #place,
@@ -341,6 +341,196 @@ button:focus-visible {
 
 #notice.small {
     font-size: clamp(1.75rem, 5vw, 3.5rem);
+}
+
+/* ---------- Touch controls ---------- */
+
+body[data-controls='keys'] .touch-only,
+body[data-controls='touch'] .keys-only {
+    display: none;
+}
+
+#touch-help {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.9rem;
+    background: var(--ink);
+    border-radius: 10px;
+}
+
+#hud,
+#touch {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#touch {
+    --stick: clamp(7.5rem, 24vmin, 11.5rem);
+    --button: clamp(4.4rem, 13vmin, 6.4rem);
+    --left: max(1.5rem, env(safe-area-inset-left));
+    --right: max(1.5rem, env(safe-area-inset-right));
+    --bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+#touch button {
+    pointer-events: auto;
+    font: inherit;
+    color: var(--cream);
+    border: none;
+    touch-action: none;
+}
+
+.stick-zone {
+    position: absolute;
+    bottom: 0;
+    width: 42%;
+    height: 62%;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+#steer-zone {
+    left: 0;
+}
+
+#pedal-zone {
+    right: 0;
+}
+
+.stick {
+    position: absolute;
+    bottom: var(--bottom);
+    width: var(--stick);
+    height: var(--stick);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem;
+    font-size: 0.9rem;
+    background: rgba(28, 36, 54, 0.55);
+    border: 3px solid rgba(255, 246, 227, 0.75);
+    border-radius: 50%;
+}
+
+.stick.sideways {
+    flex-direction: row;
+    font-size: 1.1rem;
+}
+
+.stick.held {
+    background: rgba(28, 36, 54, 0.75);
+    border-color: var(--cream);
+}
+
+.stick i {
+    font-style: normal;
+}
+
+#steer-zone .stick {
+    left: var(--left);
+}
+
+#pedal-zone .stick {
+    right: var(--right);
+}
+
+.knob {
+    position: absolute;
+    inset: 29%;
+    background: var(--cream);
+    border-radius: 50%;
+    box-shadow: 0 3px 0 var(--ink);
+}
+
+.touch-button {
+    position: absolute;
+    width: var(--button);
+    height: var(--button);
+    padding: 0;
+    border-radius: 50%;
+}
+
+#touch .touch-button {
+    font-size: clamp(0.8rem, 2.2vmin, 1.05rem);
+}
+
+/* The ring around the nitrous button shows how much is left. */
+#touch-nitro {
+    right: calc(var(--right) + (var(--stick) - var(--button)) / 2);
+    bottom: calc(var(--bottom) + var(--stick) + 0.9rem);
+    background:
+        radial-gradient(circle, #1558c9 62%, transparent 63%),
+        conic-gradient(#8fdcff var(--fill, 360deg), var(--ink) 0);
+}
+
+#touch-nitro.on {
+    background:
+        radial-gradient(circle, #2f9dff 62%, transparent 63%),
+        conic-gradient(var(--cream) var(--fill, 360deg), var(--ink) 0);
+}
+
+#touch-nitro.empty {
+    opacity: 0.65;
+}
+
+#touch-drift {
+    right: calc(var(--right) + var(--stick) + 0.9rem);
+    bottom: var(--bottom);
+    background: var(--ink);
+    box-shadow: inset 0 0 0 4px #ffc72e;
+}
+
+#touch-drift:active {
+    color: var(--ink);
+    background: #ffc72e;
+}
+
+#touch-menu {
+    position: absolute;
+    top: max(1.25rem, env(safe-area-inset-top));
+    left: 50%;
+    display: flex;
+    gap: 0.6rem;
+    transform: translateX(-50%);
+}
+
+#touch-menu button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    white-space: nowrap;
+    background: var(--ink);
+    border-radius: 10px;
+}
+
+/* The speed moves under the lap panel, so nothing covers the car. Its nitrous
+   bar is not needed: the ring on the button shows the same thing. */
+body[data-controls='touch'] #speed {
+    top: calc(max(1.25rem, env(safe-area-inset-top)) + 4.7rem);
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: auto;
+    padding: 0.1rem 1.1rem 0.4rem;
+}
+
+body[data-controls='touch'] #speed-value {
+    font-size: 1.9rem;
+}
+
+body[data-controls='touch'] #nitro {
+    display: none;
+}
+
+body[data-controls='touch'] :is(#place, #race-info) {
+    top: max(1.25rem, env(safe-area-inset-top));
+}
+
+body[data-controls='touch'] #place {
+    left: max(1rem, env(safe-area-inset-left));
+}
+
+body[data-controls='touch'] #race-info {
+    right: max(1rem, env(safe-area-inset-right));
 }
 
 /* ---------- Results ---------- */
@@ -442,8 +632,15 @@ body:not([data-screen='results']) #results {
     display: none !important;
 }
 
-/* Small windows: maps go in a row under the title. */
-@media (max-width: 760px) {
+/* Medium or short windows: keep the cars clear of the maps on the left. */
+@media (min-width: 761px) and (max-width: 1050px) and (orientation: landscape), (min-width: 761px) and (max-height: 640px) {
+    .menu-bottom {
+        padding-left: 17rem;
+    }
+}
+
+/* Small windows and upright tablets: maps go in a row above the cars. */
+@media (max-width: 760px), (max-width: 1050px) and (orientation: portrait) {
     #menu {
         gap: 1rem;
         overflow-y: auto;
@@ -451,6 +648,7 @@ body:not([data-screen='results']) #results {
 
     #maps {
         position: static;
+        margin-top: auto;
         transform: none;
     }
 
@@ -474,5 +672,128 @@ body:not([data-screen='results']) #results {
     .map-option b,
     .map-option small {
         display: block;
+    }
+}
+
+/* Upright screens: menu buttons drop below the place panel. */
+@media (orientation: portrait) {
+    #touch-menu {
+        top: calc(max(1.25rem, env(safe-area-inset-top)) + 5.4rem);
+        left: max(1rem, env(safe-area-inset-left));
+        transform: none;
+    }
+}
+
+/* Phones held sideways: everything a size smaller. */
+@media (max-height: 480px) {
+    #menu {
+        padding-top: 0.8rem;
+        padding-bottom: 0.8rem;
+        gap: 0.5rem;
+        overflow-y: auto;
+    }
+
+    h1 {
+        font-size: 1.7rem;
+    }
+
+    #maps {
+        top: 58%;
+    }
+
+    .map-option span {
+        padding: 0.2rem 0.8rem;
+    }
+
+    .menu-bottom {
+        gap: 0.55rem;
+    }
+
+    .car-option span {
+        padding: 0.4rem 0.8rem;
+    }
+
+    #start {
+        padding: 0.4rem 2rem 0.5rem;
+        font-size: 1.2rem;
+    }
+
+    #place,
+    #race-info {
+        top: 0.75rem;
+        padding: 0.2rem 0.8rem 0.35rem;
+    }
+
+    #place-value,
+    #speed-value {
+        font-size: 1.7rem;
+    }
+
+    #race-info dd {
+        font-size: 1.1rem;
+    }
+
+    #touch-menu,
+    body[data-controls='touch'] :is(#place, #race-info) {
+        top: 0.75rem;
+    }
+
+    body[data-controls='touch'] #speed {
+        top: 4.7rem;
+    }
+
+    body[data-controls='touch'] #speed-value {
+        font-size: 1.4rem;
+    }
+
+    #results {
+        padding: 0.8rem 1.2rem;
+    }
+
+    #results h2,
+    #results-list {
+        margin-bottom: 0.5rem;
+    }
+
+    #results-list li {
+        padding: 0.2rem 0.8rem;
+    }
+
+    .results-buttons button {
+        padding: 0.5rem 1.1rem;
+    }
+}
+
+/* Phones held upright: smaller panels so the top row fits. */
+@media (max-width: 480px) {
+    #place,
+    #race-info {
+        padding: 0.3rem 0.8rem 0.45rem;
+    }
+
+    #place-value {
+        font-size: 1.6rem;
+    }
+
+    #race-info {
+        gap: 0.8rem;
+    }
+
+    #race-info dd {
+        font-size: 1.1rem;
+    }
+
+    #touch-menu {
+        top: calc(max(1.25rem, env(safe-area-inset-top)) + 4.7rem);
+        gap: 0.4rem;
+    }
+
+    #touch #touch-menu button {
+        padding: 0 0.7rem;
+        font-size: 0.85rem;
+    }
+
+    body[data-controls='touch'] #speed-value {
+        font-size: 1.5rem;
     }
 }

@@ -23,9 +23,9 @@ function startGame(THREE) {
 	const BRAKING = 38;
 	const TURN_RATE = 2.0;
 
-	const TURBO_BOOST = 1.4; // top speed is multiplied by this in turbo mode
-	const TURBO_SECONDS = 3.5; // how long a full tank lasts
-	const TURBO_REFILL = 9; // seconds to fill an empty tank
+	const NITRO_BOOST = 1.4; // top speed is multiplied by this while nitrous is on
+	const NITRO_SECONDS = 3.5; // how long a full tank lasts
+	const NITRO_REFILL = 9; // seconds to fill an empty tank
 
 	// Harder maps have tighter bends, faster rivals and more laps.
 	//   points      middle of the track, as [x, z] points joined into a smooth loop
@@ -35,7 +35,7 @@ function startGame(THREE) {
 	const MAPS = [
 		{
 			name: 'Green Valley', level: 'Easy', laps: 2,
-			road: 7.5, wall: 13, grip: 7, rivals: 0.84, rivalTurbo: false,
+			road: 7.5, wall: 13, grip: 7, rivals: 0.76, rivalNitro: false,
 			points: [
 				[-90, -85], [0, -88], [85, -82], [150, -45], [162, 25], [115, 82],
 				[35, 88], [-40, 72], [-115, 85], [-168, 35], [-155, -45],
@@ -48,7 +48,7 @@ function startGame(THREE) {
 		},
 		{
 			name: 'Desert Canyon', level: 'Medium', laps: 3,
-			road: 7, wall: 13, grip: 6.5, rivals: 0.92, rivalTurbo: false,
+			road: 7, wall: 13, grip: 6.5, rivals: 0.87, rivalNitro: false,
 			points: [
 				[-60, -90], [0, -90], [70, -88], [132, -68], [152, -12], [122, 38],
 				[128, 92], [76, 122], [24, 92], [2, 42], [-42, 30], [-78, 66],
@@ -62,7 +62,7 @@ function startGame(THREE) {
 		},
 		{
 			name: 'Snow Peak', level: 'Hard', laps: 4,
-			road: 6, wall: 10.5, grip: 5, rivals: 0.98, rivalTurbo: true,
+			road: 6, wall: 10.5, grip: 5, rivals: 0.95, rivalNitro: true,
 			points: [
 				[-70, -125], [0, -125], [80, -125], [145, -118], [172, -90], [145, -62],
 				[88, -64], [50, -56], [44, -28], [78, -14], [140, -16], [172, 14],
@@ -78,40 +78,12 @@ function startGame(THREE) {
 		},
 	];
 
-	// Body and cabin shapes are side views: [distance from middle, height].
-	const CARS = [
-		{
-			name: 'Comet', color: '#e0362c', number: 7, width: 1.95, spoiler: true, stripes: '#fff6e3',
-			body: [[-2.1, 0.32], [-2.15, 0.86], [-1.2, 0.95], [0.7, 0.9], [2.05, 0.68], [2.15, 0.32]],
-			cabin: [[-1.45, 0.88], [-0.75, 1.32], [0.1, 1.32], [0.95, 0.8]],
-		},
-		{
-			name: 'Pixie', color: '#f6b414', number: 3, width: 1.8, stripes: '#1c2436',
-			body: [[-1.8, 0.34], [-1.85, 0.95], [0.8, 1.0], [1.75, 0.82], [1.85, 0.34]],
-			cabin: [[-1.75, 0.92], [-1.4, 1.62], [0.15, 1.62], [0.95, 0.92]],
-		},
-		{
-			name: 'Bruiser', color: '#2563d4', number: 24, width: 2.0, spoiler: true, stripes: '#fff6e3',
-			body: [[-2.25, 0.36], [-2.3, 0.92], [-0.6, 0.98], [1.95, 0.92], [2.25, 0.72], [2.25, 0.36]],
-			cabin: [[-1.6, 0.92], [-0.95, 1.42], [-0.05, 1.42], [0.55, 0.92]],
-		},
-		{
-			name: 'Hauler', color: '#2f9e6e', number: 11, width: 2.05,
-			body: [
-				[-2.3, 0.45], [-2.35, 1.1], [-2.2, 1.1], [-2.15, 0.75], [-0.6, 0.75], [-0.5, 1.12],
-				[1.35, 1.1], [2.2, 0.98], [2.25, 0.45],
-			],
-			cabin: [[-0.55, 1.05], [-0.45, 1.78], [0.65, 1.78], [1.25, 1.05]],
-		},
-	];
-
 	// ------------------------------------------------------------------
 	// Scene
 	// ------------------------------------------------------------------
 
 	const canvas = document.getElementById('game');
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
 
 	const scene = new THREE.Scene();
@@ -264,6 +236,27 @@ function startGame(THREE) {
 	ground.position.y = -0.08;
 	ground.receiveShadow = true;
 	scene.add(ground);
+
+	// Shiny car paint and glass reflect this small copy of the surroundings.
+	const reflections = new THREE.PMREMGenerator(renderer);
+	const mirrorScene = new THREE.Scene();
+	const mirrorSky = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+	const mirrorGround = new THREE.Mesh(new THREE.CircleGeometry(49, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
+	mirrorGround.position.y = -1;
+	const mirrorSun = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), new THREE.MeshBasicMaterial());
+	mirrorSun.position.copy(SUN_OFFSET).setLength(40);
+	mirrorSun.material.color.setRGB(14, 12, 9);
+	mirrorScene.add(mirrorSky, mirrorGround, mirrorSun);
+	let reflection = null;
+
+	function updateReflections(look) {
+		mirrorSky.material.map = sky.material.map;
+		mirrorSky.material.needsUpdate = true;
+		mirrorGround.material.color.set(look.road).lerp(new THREE.Color(look.ground), 0.35);
+		reflection?.dispose();
+		reflection = reflections.fromScene(mirrorScene, 0.01);
+		for (const car of cars) reflect(car, reflection.texture);
+	}
 
 	function paintSky([high, middle, low]) {
 		sky.material.map?.dispose();
@@ -455,6 +448,7 @@ function startGame(THREE) {
 
 		const { look } = map;
 		paintSky(look.sky);
+		updateReflections(look);
 		scene.fog.color.set(look.sky[2]);
 		ground.material.color.set(look.ground);
 		daylight.color.set(look.light[0]);
@@ -475,128 +469,7 @@ function startGame(THREE) {
 	// Cars
 	// ------------------------------------------------------------------
 
-	// Turns a side-view outline into a solid of the given width, facing +z.
-	function solidFromSide(points, width, bevel) {
-		const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
-		const geometry = new THREE.ExtrudeGeometry(shape, {
-			depth: width - bevel * 2,
-			bevelSize: bevel * 0.6,
-			bevelThickness: bevel,
-			bevelSegments: 2,
-		});
-		geometry.translate(0, 0, -(width - bevel * 2) / 2);
-		geometry.rotateY(-Math.PI / 2);
-		return geometry;
-	}
-
-	function buildCar(spec) {
-		const model = new THREE.Group();
-		const paint = new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.35, metalness: 0.05 });
-		const glass = new THREE.MeshStandardMaterial({ color: '#25324a', roughness: 0.15, metalness: 0.2 });
-		const dark = lambert('#1d1f28');
-		const trim = lambert(spec.stripes || '#fff6e3');
-
-		addMesh(model, solidFromSide(spec.body, spec.width, 0.1), paint);
-		addMesh(model, solidFromSide(spec.cabin, spec.width - 0.4, 0.12), glass);
-
-		// Roof, a little longer than the flat top of the cabin.
-		const [, roofBack, roofFront] = spec.cabin;
-		const roofLength = roofFront[0] - roofBack[0];
-		const roofMiddle = (roofFront[0] + roofBack[0]) / 2;
-		const roofY = roofBack[1] + 0.09;
-		addMesh(model, new THREE.BoxGeometry(spec.width - 0.45, 0.08, roofLength + 0.1), paint, 0, roofY, roofMiddle);
-
-		// Number on the roof and both doors.
-		const badge = new THREE.MeshLambertMaterial({
-			transparent: true,
-			polygonOffset: true,
-			polygonOffsetFactor: -2,
-			map: canvasTexture(128, 128, (ctx) => {
-				ctx.fillStyle = '#fff6e3';
-				ctx.beginPath();
-				ctx.arc(64, 64, 62, 0, Math.PI * 2);
-				ctx.fill();
-				ctx.fillStyle = '#1c2436';
-				ctx.font = '900 74px "Arial Black", system-ui, sans-serif';
-				ctx.textAlign = 'center';
-				ctx.textBaseline = 'middle';
-				ctx.fillText(spec.number, 64, 69);
-			}),
-		});
-		const roofBadge = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), badge);
-		roofBadge.rotation.set(-Math.PI / 2, 0, Math.PI);
-		roofBadge.position.set(0, roofY + 0.05, roofMiddle);
-		model.add(roofBadge);
-		for (const side of [1, -1]) {
-			const door = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), badge);
-			door.rotation.y = side * Math.PI / 2;
-			door.position.set(side * (spec.width / 2 + 0.012), 0.64, 0);
-			model.add(door);
-		}
-
-		// Two stripes over the bonnet, tilted to match its slope.
-		if (spec.stripes) {
-			const nose = spec.body[spec.body.length - 2];
-			const hood = spec.body[spec.body.length - 3];
-			const from = Math.max(hood[0], spec.cabin[3][0]);
-			const slope = (nose[1] - hood[1]) / (nose[0] - hood[0]);
-			const length = nose[0] - from - 0.08;
-			const middle = from + length / 2;
-			for (const x of [-0.24, 0.24]) {
-				const y = hood[1] + slope * (middle - hood[0]) + 0.075;
-				const stripe = addMesh(model, new THREE.BoxGeometry(0.24, 0.03, length), trim, x, y, middle);
-				stripe.rotation.x = -Math.atan(slope);
-			}
-		}
-
-		if (spec.spoiler) {
-			const back = spec.body[1];
-			for (const x of [-0.6, 0.6]) addMesh(model, new THREE.BoxGeometry(0.1, 0.4, 0.2), dark, x, back[1] + 0.2, back[0] + 0.3);
-			addMesh(model, new THREE.BoxGeometry(spec.width, 0.08, 0.45), paint, 0, back[1] + 0.42, back[0] + 0.22);
-		}
-
-		const front = Math.max(...spec.body.map((p) => p[0]));
-		const rear = Math.min(...spec.body.map((p) => p[0]));
-		const headlight = new THREE.MeshBasicMaterial({ color: '#fffbe0' });
-		const taillight = new THREE.MeshBasicMaterial({ color: '#ff3b30' });
-		for (const side of [1, -1]) {
-			const x = side * (spec.width / 2 - 0.38);
-			addMesh(model, new THREE.BoxGeometry(0.42, 0.14, 0.1), headlight, x, 0.55, front + 0.03);
-			addMesh(model, new THREE.BoxGeometry(0.46, 0.13, 0.1), taillight, x, 0.72, rear - 0.03);
-		}
-		addMesh(model, new THREE.BoxGeometry(spec.width - 0.1, 0.16, 0.14), dark, 0, 0.36, front + 0.04);
-
-		const tyre = new THREE.CylinderGeometry(0.39, 0.39, 0.34, 18).rotateZ(Math.PI / 2);
-		const hub = new THREE.CylinderGeometry(0.22, 0.22, 0.36, 6).rotateZ(Math.PI / 2);
-		const metal = lambert('#cfd3da');
-		const wheels = [];
-		for (const z of [front - 0.8, rear + 0.8]) {
-			for (const side of [1, -1]) {
-				const steer = new THREE.Group();
-				steer.position.set(side * (spec.width / 2 - 0.08), 0.39, z);
-				const spin = new THREE.Group();
-				addMesh(spin, tyre, dark);
-				addMesh(spin, hub, metal);
-				steer.add(spin);
-				model.add(steer);
-				wheels.push({ steer, spin, front: z > 0 });
-			}
-		}
-		// Turbo flames, hidden until turbo is on.
-		const flames = new THREE.Group();
-		for (const x of [-0.42, 0.42]) {
-			for (const [size, length, color] of [[0.24, 1.9, '#ff7a1a'], [0.13, 1.2, '#fff2a8']]) {
-				const shape = new THREE.ConeGeometry(size, length, 8).rotateX(-Math.PI / 2).translate(0, 0, -length / 2);
-				const flame = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color }));
-				flame.position.set(x, 0.42, 0);
-				flames.add(flame);
-			}
-		}
-		flames.position.z = rear - 0.05;
-		flames.visible = false;
-		model.add(flames);
-		return { model, wheels, flames };
-	}
+	const { buildCar, reflect } = createCarBuilder(THREE);
 
 	const PLACES = ['1st', '2nd', '3rd', '4th'];
 	const PLACE_COLORS = ['#ffc72e', '#d5dbe6', '#e0935a', '#fff6e3'];
@@ -619,24 +492,29 @@ function startGame(THREE) {
 
 	// All four line up side by side behind the start line. 1 is the edge of the road.
 	const GRID = [0.73, 0.243, -0.243, -0.73];
-	const cars = CARS.map((spec, i) => {
-		const { model, wheels, flames } = buildCar(spec);
+	const cars = CAR_SPECS.map((spec, i) => {
+		const { model, body, wheels, flames, tail } = buildCar(spec);
 		scene.add(model);
 		const sign = new THREE.Sprite(placeSigns[0]);
 		sign.position.y = 3;
 		sign.scale.set(2.4, 1.2, 1);
 		model.add(sign);
 		return {
-			spec, model, wheels, flames, sign,
+			spec, model, body, wheels, flames, tail, sign,
 			lane: GRID[i] * 0.75, // where a computer driver likes to sit on the road
 			x: 0, z: 0, vx: 0, vz: 0, heading: 0, steer: 0, sample: 0, side: 0, stuck: 0,
 			form: 1, // how well a computer driver is doing today, a little different every race
-			turbo: 1, turboOn: false, // tank from 0 to 1
+			nitro: 1, nitroOn: false, // tank from 0 to 1
 			progress: 0, // samples driven since the start line; one lap is SAMPLES
 			place: 0, time: 0, // filled in at the finish
+			braking: false, push: 0, // push is how hard it is speeding up or slowing down
 			showOff: 0, // how far it has rolled forward on the start screen
 		};
 	});
+
+	// Blue glow on the road behind the player's flames.
+	const glow = new THREE.PointLight('#3d8bff', 0, 9, 1.6);
+	scene.add(glow);
 
 	const forwardSpeed = (car) => car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
 
@@ -647,8 +525,8 @@ function startGame(THREE) {
 		car.z = s.z + s.nz * side;
 		car.heading = Math.atan2(s.tx, s.tz);
 		car.side = side;
-		car.vx = car.vz = car.steer = car.stuck = 0;
-		car.turboOn = false;
+		car.vx = car.vz = car.steer = car.stuck = car.push = 0;
+		car.nitroOn = car.braking = false;
 	}
 
 	function lineUp() {
@@ -657,7 +535,7 @@ function startGame(THREE) {
 			placeOnTrack(car, start, GRID[i] * map.road);
 			car.progress = start;
 			car.place = car.time = 0;
-			car.turbo = 1;
+			car.nitro = 1;
 			car.form = 0.95 + Math.random() * 0.07;
 		});
 	}
@@ -671,9 +549,9 @@ function startGame(THREE) {
 	function drive(car, input, dt) {
 		const onGrass = Math.abs(car.side) > map.road + 0.8;
 
-		car.turbo = clamp(car.turbo + (car.turboOn ? -dt / TURBO_SECONDS : dt / TURBO_REFILL), 0, 1);
-		if (car.turbo === 0) car.turboOn = false;
-		const boost = car.turboOn ? TURBO_BOOST : 1;
+		car.nitro = clamp(car.nitro + (car.nitroOn ? -dt / NITRO_SECONDS : dt / NITRO_REFILL), 0, 1);
+		if (car.nitro === 0) car.nitroOn = false;
+		const boost = car.nitroOn ? NITRO_BOOST : 1;
 		const top = (onGrass ? GRASS_SPEED : TOP_SPEED) * (input.limit || 1) * boost;
 
 		car.steer += (input.steer - car.steer) * Math.min(1, dt * 8);
@@ -691,7 +569,7 @@ function startGame(THREE) {
 		if (input.brake) {
 			if (along > 0.5) along -= BRAKING * dt;
 			else along = Math.max(along - ACCELERATION * 0.5 * dt, -REVERSE_SPEED);
-		} else if (input.gas || car.turboOn) {
+		} else if (input.gas || car.nitroOn) {
 			if (along < 0) along += BRAKING * dt;
 			else if (along < top) along += ACCELERATION * boost * (1 - along / (top * 1.03)) * dt;
 		} else {
@@ -703,6 +581,8 @@ function startGame(THREE) {
 		const grip = input.drift ? 2 : onGrass ? 4 : map.grip;
 		sideways *= Math.exp(-grip * dt);
 
+		car.braking = Boolean(input.brake) && before > 0.5;
+		car.push = lerp(car.push, (along - before) / dt, Math.min(1, dt * 6));
 		car.vx = sin * along + cos * sideways;
 		car.vz = cos * along - sin * sideways;
 		car.x += car.vx * dt;
@@ -768,8 +648,8 @@ function startGame(THREE) {
 		const lookAhead = (8 + speed * 1.0) / STEP;
 		for (let k = 0; k < lookAhead; k += 3) bend = Math.max(bend, Math.abs(at(car.sample + k).bend));
 		const safeSpeed = Math.sqrt(26 / bend) * skill;
-		if (map.rivalTurbo && !car.place && car.turbo === 1 && safeSpeed > TOP_SPEED) car.turboOn = true;
-		if (speed > safeSpeed) car.turboOn = false;
+		if (map.rivalNitro && !car.place && car.nitro === 1 && safeSpeed > TOP_SPEED) car.nitroOn = true;
+		if (speed > safeSpeed) car.nitroOn = false;
 
 		car.stuck = speed < 2 ? car.stuck + dt : 0;
 		if (car.stuck > 3) placeOnTrack(car, car.sample, car.lane);
@@ -835,11 +715,11 @@ function startGame(THREE) {
 			if (car.place || exactProgress(car) < goal) continue;
 			car.place = cars.filter((other) => other.place).length + 1;
 			car.time = clock - 3; // the countdown does not count
-			car.turboOn = false;
+			car.nitroOn = false;
 			car.sign.material = placeSigns[car.place - 1];
 			if (car === player) {
 				finishedAt = clock;
-				held.clear();
+				letGo();
 			} else if (!player.place) {
 				flash(`${car.spec.name} finished ${PLACES[car.place - 1]}`, 2, true);
 			}
@@ -862,6 +742,22 @@ function startGame(THREE) {
 	};
 	const held = new Set();
 
+	function letGo() {
+		held.clear();
+		sticks.forEach((stick) => stick.release());
+		touchDrift = false;
+	}
+
+	function toggleNitro() {
+		if (screen === 'race' && !player.place) player.nitroOn = !player.nitroOn && player.nitro > 0.15;
+	}
+
+	function backOnTrack() {
+		if (screen !== 'race' || player.place) return;
+		placeOnTrack(player, player.sample, 0);
+		snapCamera = true;
+	}
+
 	window.addEventListener('keydown', (event) => {
 		if (screen === 'menu') return;
 		if (screen === 'results') {
@@ -871,28 +767,130 @@ function startGame(THREE) {
 			return;
 		}
 		if (KEYS[event.code]) {
+			useControls('keys');
 			held.add(event.code);
 			event.preventDefault();
 		}
 		if (event.repeat) return;
 		if (event.code === 'Escape') showMenu();
-		if (screen !== 'race' || player.place) return;
-		if (event.key === 'Shift') player.turboOn = !player.turboOn && player.turbo > 0.15;
-		if (event.code === 'KeyR') {
-			placeOnTrack(player, player.sample, 0);
-			snapCamera = true;
-		}
+		if (event.code === 'KeyX') toggleNitro();
+		if (event.code === 'KeyR') backOnTrack();
 	});
 	window.addEventListener('keyup', (event) => held.delete(event.code));
-	window.addEventListener('blur', () => held.clear());
+	window.addEventListener('blur', letGo);
 
+	// ------------------------------------------------------------------
+	// Touch: two joysticks and two buttons
+	// ------------------------------------------------------------------
+
+	// Tablets and phones start with touch controls. After that the game follows
+	// whatever the player uses: touching the screen or pressing a driving key.
+	function useControls(kind) {
+		if (document.body.dataset.controls === kind) return;
+		document.body.dataset.controls = kind;
+		letGo();
+		resize();
+	}
+
+	// A joystick that jumps to wherever the thumb lands inside its zone.
+	// x and y go from -1 to 1, with y up.
+	function makeStick(zone) {
+		const base = zone.querySelector('.stick');
+		const knob = zone.querySelector('.knob');
+		const stick = { x: 0, y: 0, release };
+		let finger = null;
+		let middle = { x: 0, y: 0 };
+
+		function release() {
+			finger = null;
+			stick.x = stick.y = 0;
+			base.style.transform = knob.style.transform = '';
+			base.classList.remove('held');
+		}
+
+		function move(event) {
+			const reach = base.offsetWidth * 0.36;
+			let dx = event.clientX - middle.x;
+			let dy = event.clientY - middle.y;
+			const far = Math.hypot(dx, dy);
+			if (far > reach) {
+				dx *= reach / far;
+				dy *= reach / far;
+			}
+			knob.style.transform = `translate(${dx}px, ${dy}px)`;
+			stick.x = dx / reach;
+			stick.y = -dy / reach;
+		}
+
+		zone.addEventListener('pointerdown', (event) => {
+			if (finger !== null) return;
+			finger = event.pointerId;
+			zone.setPointerCapture(finger);
+			const home = base.getBoundingClientRect();
+			const size = home.width / 2;
+			// Keep the whole joystick on the screen.
+			middle = {
+				x: clamp(event.clientX, size, window.innerWidth - size),
+				y: clamp(event.clientY, size, window.innerHeight - size),
+			};
+			base.style.transform = `translate(${middle.x - home.left - size}px, ${middle.y - home.top - size}px)`;
+			base.classList.add('held');
+			move(event);
+		});
+		zone.addEventListener('pointermove', (event) => {
+			if (event.pointerId === finger) move(event);
+		});
+		for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+			zone.addEventListener(type, (event) => {
+				if (event.pointerId === finger) release();
+			});
+		}
+		return stick;
+	}
+
+	const steerStick = makeStick(document.getElementById('steer-zone'));
+	const pedalStick = makeStick(document.getElementById('pedal-zone'));
+	const sticks = [steerStick, pedalStick];
+	const nitroButton = document.getElementById('touch-nitro');
+	const driftButton = document.getElementById('touch-drift');
+	let touchDrift = false;
+
+	nitroButton.addEventListener('pointerdown', toggleNitro);
+	driftButton.addEventListener('pointerdown', (event) => {
+		driftButton.setPointerCapture(event.pointerId);
+		touchDrift = true;
+	});
+	for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+		driftButton.addEventListener(type, () => { touchDrift = false; });
+	}
+	document.getElementById('touch-exit').addEventListener('click', () => showMenu());
+	document.getElementById('touch-reset').addEventListener('click', backOnTrack);
+
+	// Stop the browser zooming, selecting text or showing its own menu mid-race.
+	for (const part of document.querySelectorAll('.stick-zone, .touch-button')) {
+		part.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+	}
+	document.addEventListener('gesturestart', (event) => event.preventDefault());
+	document.getElementById('hud').addEventListener('contextmenu', (event) => event.preventDefault());
+
+	window.addEventListener('pointerdown', (event) => {
+		if (event.pointerType !== 'mouse') useControls('touch');
+	}, true);
+	useControls(window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys');
+
+	// Keyboard and touch together
 	function playerInput() {
 		const pressed = new Set([...held].map((code) => KEYS[code]));
+		const brake = pressed.has('brake') || pedalStick.y < -0.3;
+		const keySteer = (pressed.has('left') ? 1 : 0) - (pressed.has('right') ? 1 : 0);
+		// Small wobbles near the middle of the stick are ignored.
+		const push = Math.max(0, Math.abs(steerStick.x) - 0.1) / 0.75;
 		return {
-			gas: pressed.has('gas'),
-			brake: pressed.has('brake'),
-			steer: (pressed.has('left') ? 1 : 0) - (pressed.has('right') ? 1 : 0),
-			drift: pressed.has('drift'),
+			// The drift button keeps the car going, so one thumb can do both.
+			gas: pressed.has('gas') || pedalStick.y > 0.2 || (touchDrift && !brake),
+			brake,
+			steer: clamp(keySteer - Math.sign(steerStick.x) * push, -1, 1),
+			drift: pressed.has('drift') || touchDrift,
 		};
 	}
 
@@ -909,8 +907,8 @@ function startGame(THREE) {
 	const placeValue = document.getElementById('place-value');
 	const lapValue = document.getElementById('lap-value');
 	const timeValue = document.getElementById('time-value');
-	const turboMeter = document.getElementById('turbo');
-	const turboFill = document.getElementById('turbo-fill');
+	const nitroMeter = document.getElementById('nitro');
+	const nitroFill = document.getElementById('nitro-fill');
 	const resultsTitle = document.getElementById('results-title');
 	const resultsList = document.getElementById('results-list');
 	const nextMapButton = document.getElementById('next-map');
@@ -951,7 +949,7 @@ function startGame(THREE) {
 		snapCamera = true;
 	}
 
-	CARS.forEach((spec, i) => {
+	CAR_SPECS.forEach((spec, i) => {
 		const label = document.createElement('label');
 		label.className = 'car-option';
 		label.style.setProperty('--swatch', spec.color);
@@ -1011,7 +1009,7 @@ function startGame(THREE) {
 	function showMenu() {
 		screen = 'menu';
 		document.body.dataset.screen = 'menu';
-		held.clear();
+		letGo();
 		showNotice('');
 		lineUp();
 		snapCamera = true;
@@ -1047,8 +1045,11 @@ function startGame(THREE) {
 		lapValue.textContent = `${lap}/${map.laps}`;
 		timeValue.textContent = formatTime(player.time || Math.max(0, clock - 3));
 		speedValue.textContent = Math.round(Math.abs(forwardSpeed(player)) * 3.6);
-		turboFill.style.transform = `scaleX(${player.turbo})`;
-		turboMeter.classList.toggle('on', player.turboOn);
+		nitroFill.style.transform = `scaleX(${player.nitro})`;
+		nitroMeter.classList.toggle('on', player.nitroOn);
+		nitroButton.classList.toggle('on', player.nitroOn);
+		nitroButton.classList.toggle('empty', !player.nitroOn && player.nitro <= 0.15);
+		nitroButton.style.setProperty('--fill', `${player.nitro * 360}deg`);
 	}
 
 	// ------------------------------------------------------------------
@@ -1076,8 +1077,9 @@ function startGame(THREE) {
 		} else if (screen === 'results') {
 			// Circle around the player's car while the others finish.
 			const angle = player.heading + 0.6 + (calm ? 0 : (clock - finishedAt) * 0.25);
-			wantedEye.set(player.x + Math.sin(angle) * 10, 3.6, player.z + Math.cos(angle) * 10);
-			wantedLook.set(player.x, 1.4, player.z);
+			// Looking low keeps the car above the results panel.
+			wantedEye.set(player.x + Math.sin(angle) * 11, 3.6, player.z + Math.cos(angle) * 11);
+			wantedLook.set(player.x, -0.7, player.z);
 			follow = 0;
 		} else {
 			if (snapCamera) chaseHeading = player.heading;
@@ -1088,7 +1090,7 @@ function startGame(THREE) {
 			wantedEye.set(player.x - sin * 7.6, 3.3, player.z - cos * 7.6);
 			wantedLook.set(player.x + sin * 6, 1.1, player.z + cos * 6);
 			follow = 0; // stay locked to the car; the heading does the smoothing
-			fov = 62 + pace * 14 + (player.turboOn && !calm ? 14 : 0);
+			fov = 62 + pace * 14 + (player.nitroOn && !calm ? 14 : 0);
 		}
 		const amount = snapCamera || !follow ? 1 : 1 - Math.exp(-follow * dt);
 		eye.lerp(wantedEye, amount);
@@ -1148,6 +1150,9 @@ function startGame(THREE) {
 	}
 
 	function drawCars(dt) {
+		const behind = player.spec.rear - 0.9;
+		glow.position.set(player.x + Math.sin(player.heading) * behind, 1, player.z + Math.cos(player.heading) * behind);
+		glow.intensity = player.nitroOn ? 12 + Math.random() * 5 : 0;
 		for (const car of cars) {
 			const speed = forwardSpeed(car);
 			const showOff = screen === 'menu' && car === player ? SHOW_OFF : 0;
@@ -1156,18 +1161,28 @@ function startGame(THREE) {
 				car.x + Math.sin(car.heading) * car.showOff, 0, car.z + Math.cos(car.heading) * car.showOff,
 			);
 			car.model.rotation.y = car.heading;
-			car.model.rotation.z = car.steer * clamp(speed / TOP_SPEED, 0, 1) * 0.05;
-			car.flames.visible = car.turboOn;
-			car.flames.scale.z = 0.8 + Math.random() * 0.5;
-			car.sign.visible = car.place > 0;
+			// The body leans in corners and tips when speeding up or braking.
+			car.body.rotation.z = car.steer * clamp(speed / TOP_SPEED, 0, 1) * 0.05;
+			car.body.rotation.x = -clamp(car.push, -40, 40) * 0.0007;
+			car.tail.emissiveIntensity = car.braking ? 2.6 : 0.55;
+			car.flames.visible = car.nitroOn;
+			for (const flame of car.flames.children) {
+				flame.scale.set(1, 1, 0.8 + Math.random() * 0.45);
+				flame.scale.x = flame.scale.y = 0.88 + Math.random() * 0.24;
+			}
+			// The big message shows the player's place first, then the sign takes over.
+			car.sign.visible = car.place > 0 && (car !== player || screen === 'results');
 			for (const wheel of car.wheels) {
-				wheel.spin.rotation.x += (speed / 0.39) * dt;
+				wheel.spin.rotation.x += (speed / car.spec.wheel) * dt;
 				if (wheel.front) wheel.steer.rotation.y = car.steer * 0.42;
 			}
 		}
 	}
 
 	function resize() {
+		// Tablet screens have far more dots than they need for a moving picture.
+		const sharpest = document.body.dataset.controls === 'touch' ? 1.5 : 2;
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharpest));
 		renderer.setSize(window.innerWidth, window.innerHeight, false);
 		camera.aspect = window.innerWidth / window.innerHeight;
 		camera.updateProjectionMatrix();
