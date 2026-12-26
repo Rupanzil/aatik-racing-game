@@ -1,0 +1,478 @@
+:root {
+    --ink: #1c2436;
+    --cream: #fff6e3;
+    --car: #e0362c;
+    --display: 'Dela Gothic One', 'Arial Black', system-ui, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    font-weight: 600;
+    background: #7fb9d6;
+    color: var(--cream);
+}
+
+#game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+p {
+    margin: 0;
+}
+
+kbd {
+    display: inline-block;
+    min-width: 1.7em;
+    padding: 0.1em 0.4em;
+    margin-left: 0.5em;
+    font: inherit;
+    text-align: center;
+    color: var(--ink);
+    background: var(--cream);
+    border-radius: 5px;
+}
+
+/* ---------- Start screen ---------- */
+
+#menu {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: clamp(1.25rem, 5vh, 3.5rem) 1.25rem clamp(1rem, 3.5vh, 2.25rem);
+    text-align: center;
+}
+
+h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(2rem, 6.6vw, 6rem);
+    line-height: 1.05;
+    text-wrap: balance;
+    text-shadow: 0 0.07em 0 var(--ink);
+}
+
+.menu-bottom {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+}
+
+fieldset {
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+legend {
+    margin: 0 auto 0.6rem;
+    padding: 0.2rem 0.8rem;
+    background: var(--ink);
+    border-radius: 8px;
+}
+
+#maps {
+    position: absolute;
+    left: clamp(1rem, 3vw, 2.5rem);
+    top: 54%;
+    transform: translateY(-50%);
+}
+
+#map-list {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.map-option {
+    position: relative;
+}
+
+.map-option span {
+    display: grid;
+    grid-template-columns: 4rem auto;
+    align-items: center;
+    column-gap: 0.8rem;
+    width: 15rem;
+    padding: 0.5rem 0.8rem;
+    text-align: left;
+    background: var(--ink);
+    border: 3px solid var(--ink);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.map-option b {
+    align-self: end;
+}
+
+.map-option small {
+    align-self: start;
+    font-size: 0.85rem;
+}
+
+.map-option svg {
+    grid-row: 1 / 3;
+    width: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 20;
+    stroke-linejoin: round;
+}
+
+#car-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.car-option input,
+.map-option input {
+    position: absolute;
+    opacity: 0;
+}
+
+.car-option span {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.6rem 1rem;
+    background: var(--ink);
+    border: 3px solid var(--ink);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.car-option span::before {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--swatch);
+}
+
+.car-option span:hover,
+.map-option span:hover {
+    border-color: #5b6885;
+}
+
+.car-option input:checked + span {
+    color: var(--ink);
+    background: var(--cream);
+    border-color: var(--swatch);
+}
+
+.map-option input:checked + span {
+    color: var(--ink);
+    background: var(--cream);
+    border-color: #ffc72e;
+}
+
+.car-option input:focus-visible + span,
+.map-option input:focus-visible + span,
+button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+}
+
+#start {
+    padding: 0.7rem 2.6rem 0.8rem;
+    font-family: var(--display);
+    font-size: 1.5rem;
+    color: var(--ink);
+    background: #ffc72e;
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 5px 0 var(--ink);
+    cursor: pointer;
+}
+
+#start:hover {
+    background: #ffd65f;
+}
+
+#start:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ink);
+}
+
+#start:disabled {
+    background: #d8d2c2;
+    cursor: default;
+}
+
+#controls,
+#hint {
+    padding: 0.45rem 0.9rem 0.45rem 0.4rem;
+    font-size: 0.9rem;
+    background: var(--ink);
+    border-radius: 10px;
+}
+
+/* ---------- While driving ---------- */
+
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+}
+
+#speed {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.25rem;
+    padding: 0.4rem 1.1rem 0.9rem;
+    background: var(--ink);
+    border-bottom: 5px solid var(--car);
+    border-radius: 12px;
+}
+
+#turbo span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+}
+
+#turbo kbd {
+    margin: 0;
+}
+
+.tank {
+    height: 0.8rem;
+    margin-top: 0.4rem;
+    overflow: hidden;
+    background: #3a4560;
+    border-radius: 6px;
+}
+
+#turbo-fill {
+    height: 100%;
+    background: #ffc72e;
+    transform-origin: left;
+}
+
+#turbo.on #turbo-fill {
+    background: #ff7a1a;
+}
+
+#turbo.on span {
+    color: #ffb27a;
+}
+
+#place,
+#race-info {
+    position: absolute;
+    top: 1.25rem;
+    margin: 0;
+    padding: 0.4rem 1.1rem 0.6rem;
+    background: var(--ink);
+    border-radius: 12px;
+}
+
+#place {
+    left: 1rem;
+}
+
+#place-value {
+    font-family: var(--display);
+    font-size: 2.6rem;
+}
+
+#race-info {
+    right: 1.5rem;
+    display: flex;
+    gap: 1.5rem;
+}
+
+#race-info dt {
+    font-size: 0.85rem;
+}
+
+#race-info dd {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.4rem;
+}
+
+#time-value {
+    min-width: 6ch;
+}
+
+#speed-value {
+    display: inline-block;
+    min-width: 3ch;
+    font-family: var(--display);
+    font-size: 2.6rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+#hint {
+    position: absolute;
+    left: 1rem;
+    bottom: 1.5rem;
+}
+
+#notice {
+    position: absolute;
+    inset: 29% 0 auto;
+    text-align: center;
+    font-family: var(--display);
+    font-size: clamp(3rem, 11vw, 8rem);
+    line-height: 1;
+    text-shadow: 0 0.06em 0 var(--ink);
+}
+
+#notice.small {
+    font-size: clamp(1.75rem, 5vw, 3.5rem);
+}
+
+/* ---------- Results ---------- */
+
+#results {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(1rem, 5vh, 3rem);
+    transform: translateX(-50%);
+    width: min(34rem, calc(100% - 2rem));
+    padding: 1.4rem 1.6rem 1.6rem;
+    text-align: center;
+    background: var(--ink);
+    border-radius: 18px;
+}
+
+#results h2 {
+    margin: 0 0 0.9rem;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(1.5rem, 5vw, 2.3rem);
+    line-height: 1.1;
+}
+
+#results-list {
+    margin: 0 0 1.2rem;
+    padding: 0;
+    list-style: none;
+}
+
+#results-list li {
+    display: grid;
+    grid-template-columns: 4.2rem 1fr auto;
+    align-items: center;
+    padding: 0.45rem 0.9rem;
+    text-align: left;
+    border-radius: 10px;
+}
+
+#results-list li.you {
+    color: var(--ink);
+    background: var(--cream);
+}
+
+#results-list span:first-child {
+    font-family: var(--display);
+    font-size: 1.3rem;
+}
+
+#results-list span:nth-child(2)::before {
+    content: '';
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-right: 0.6rem;
+    border-radius: 50%;
+    background: var(--swatch);
+    vertical-align: -0.08em;
+}
+
+#results-list span:last-child {
+    font-variant-numeric: tabular-nums;
+}
+
+.results-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+}
+
+.results-buttons button {
+    padding: 0.7rem 1.3rem;
+    font: inherit;
+    color: var(--ink);
+    background: #ffc72e;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.results-buttons button:hover {
+    background: #ffd65f;
+}
+
+#to-menu {
+    color: var(--cream);
+    background: #3a4560;
+}
+
+#to-menu:hover {
+    background: #4a5777;
+}
+
+[hidden],
+body:not([data-screen='race']) #hud,
+body:not([data-screen='menu']) #menu,
+body:not([data-screen='results']) #results {
+    display: none !important;
+}
+
+/* Small windows: maps go in a row under the title. */
+@media (max-width: 760px) {
+    #menu {
+        gap: 1rem;
+        overflow-y: auto;
+    }
+
+    #maps {
+        position: static;
+        transform: none;
+    }
+
+    #map-list {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .map-option span {
+        display: block;
+        width: auto;
+        height: 100%;
+        text-align: center;
+    }
+
+    .map-option svg {
+        display: block;
+        width: 3rem;
+        margin: 0 auto;
+    }
+
+    .map-option b,
+    .map-option small {
+        display: block;
+    }
+}

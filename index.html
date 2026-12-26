@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AATIK's RACING GAME</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="menu">
+    <canvas id="game"></canvas>
+
+    <form id="menu">
+        <h1>AATIK's RACING GAME</h1>
+
+        <fieldset id="maps">
+            <legend>Pick your map</legend>
+            <div id="map-list"></div>
+        </fieldset>
+
+        <div class="menu-bottom">
+            <fieldset>
+                <legend>Pick your car</legend>
+                <div id="car-list"></div>
+            </fieldset>
+            <button id="start" type="submit" disabled>Loading…</button>
+            <p id="controls"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> steer <kbd>Space</kbd> drift <kbd>Shift</kbd> turbo</p>
+        </div>
+    </form>
+
+    <div id="hud">
+        <p id="place"><span id="place-value">1st</span> of 4</p>
+        <dl id="race-info">
+            <div><dt>Lap</dt><dd id="lap-value">1/2</dd></div>
+            <div><dt>Time</dt><dd id="time-value">0:00.0</dd></div>
+        </dl>
+        <div id="speed">
+            <p><span id="speed-value">0</span> km/h</p>
+            <div id="turbo">
+                <span><kbd>Shift</kbd> Turbo</span>
+                <div class="tank"><div id="turbo-fill"></div></div>
+            </div>
+        </div>
+        <p id="hint"><kbd>R</kbd> back on track <kbd>Esc</kbd> menu</p>
+        <p id="notice" role="status"></p>
+    </div>
+
+    <section id="results" aria-labelledby="results-title">
+        <h2 id="results-title"></h2>
+        <ol id="results-list"></ol>
+        <div class="results-buttons">
+            <button id="next-map" type="button">Next map</button>
+            <button id="again" type="button">Race again</button>
+            <button id="to-menu" type="button">Menu</button>
+        </div>
+    </section>
+
+    <script src="script.js"></script>
+</body>
+</html>
