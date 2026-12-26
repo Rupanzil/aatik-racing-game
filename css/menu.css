@@ -177,7 +177,8 @@ button:focus-visible {
     cursor: default;
 }
 
-#sound {
+#sound,
+.menu-extras .full-screen-button {
     padding: 0.45rem 0.9rem;
     font: inherit;
     font-size: 0.9rem;
@@ -188,7 +189,8 @@ button:focus-visible {
     cursor: pointer;
 }
 
-#sound:hover {
+#sound:hover,
+.menu-extras .full-screen-button:hover {
     background: #3a4560;
 }
 

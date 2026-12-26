@@ -29,9 +29,17 @@ function startGame(THREE) {
 	const soundButton = createSoundButton(sounds);
 
 	// What you press
+	const fullScreen = createFullScreen();
 	const controls = createControls({
 		getStage: () => race.stage,
-		actions: { menu: race.showMenu, nitro: race.toggleNitro, reset: race.backOnTrack, sound: soundButton.toggle },
+		actions: {
+			menu: race.showMenu,
+			nitro: race.toggleNitro,
+			reset: race.backOnTrack,
+			sound: soundButton.toggle,
+			fullScreen: fullScreen.toggle,
+			leaveFullScreen: fullScreen.escape,
+		},
 		onSwitch: stage.resize,
 	});
 	race.readControls = controls.read;

@@ -152,6 +152,8 @@
     #touch-menu {
         top: calc(max(1.25rem, env(safe-area-inset-top)) + 4.7rem);
         gap: 0.4rem;
+        flex-wrap: wrap;
+        max-width: calc(100vw - 11.4rem); /* wraps before it reaches the speed */
     }
 
     #touch #touch-menu button {

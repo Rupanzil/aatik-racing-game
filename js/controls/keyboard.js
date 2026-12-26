@@ -15,7 +15,11 @@ function createKeyboard({ getStage, onDrive, actions }) {
 	const oneShot = { Escape: actions.menu, KeyX: actions.nitro, KeyR: actions.reset };
 
 	window.addEventListener('keydown', (event) => {
+		const shortcut = event.metaKey || event.ctrlKey || event.altKey; // such as Cmd+F to search
 		if (event.code === 'KeyM' && !event.repeat) actions.sound();
+		if (event.code === 'KeyF' && !event.repeat && !shortcut) actions.fullScreen();
+		// Escape leaves full screen first; press it again for the menu.
+		if (event.code === 'Escape' && actions.leaveFullScreen()) return;
 		const stage = getStage();
 		if (stage === 'menu') return;
 		if (stage === 'results') {

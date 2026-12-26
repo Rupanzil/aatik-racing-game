@@ -1,7 +1,8 @@
 // Joins the keyboard and touch controls into one set for the race.
 
-// actions: menu, nitro, reset and sound. onSwitch runs when the player changes
-// between keys and touch.
+// actions: menu, nitro, reset, sound, fullScreen and leaveFullScreen (which says
+// whether it was needed). onSwitch runs when the player changes between keys
+// and touch.
 function createControls({ getStage, actions, onSwitch }) {
 	const keyboard = createKeyboard({ getStage, actions, onDrive: () => use('keys') });
 	const touch = createTouch({ actions });

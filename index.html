@@ -39,6 +39,7 @@
                 <p id="controls" class="keys-only"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> steer <kbd>Space</kbd> drift <kbd>X</kbd> nitrous</p>
                 <p id="touch-help" class="touch-only">Left stick steers. Right stick goes and brakes.</p>
                 <button id="sound" type="button">Sound on</button>
+                <button class="full-screen-button" type="button">Full screen</button>
             </div>
         </div>
     </form>
@@ -56,13 +57,14 @@
                 <div class="tank"><div id="nitro-fill"></div></div>
             </div>
         </div>
-        <p id="hint" class="keys-only"><kbd>R</kbd> back on track <kbd>Esc</kbd> menu <kbd>M</kbd> sound</p>
+        <p id="hint" class="keys-only"><kbd>R</kbd> back on track <kbd>Esc</kbd> menu <kbd>M</kbd> sound <span class="full-screen-hint"><kbd>F</kbd> full screen</span></p>
         <p id="notice" role="status"></p>
 
         <div id="touch" class="touch-only">
             <div id="touch-menu">
                 <button id="touch-exit" type="button">Menu</button>
                 <button id="touch-reset" type="button">Back on track</button>
+                <button class="full-screen-button" type="button">Full screen</button>
             </div>
             <div class="stick-zone" id="steer-zone">
                 <div class="stick sideways"><i>◀</i><i>▶</i><div class="knob"></div></div>
@@ -115,6 +117,7 @@
     <script src="js/ui/hud.js"></script>
     <script src="js/ui/results.js"></script>
     <script src="js/ui/sound-button.js"></script>
+    <script src="js/ui/full-screen.js"></script>
     <script src="js/cars/car-builder.js"></script>
     <script src="js/cars/car-views.js"></script>
     <script src="js/view/race-camera.js"></script>
