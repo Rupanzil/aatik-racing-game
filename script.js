@@ -35,6 +35,18 @@ function startGame(THREE) {
 	const ROLL_RAMP = { length: 10, height: 1.9, twist: 0.5, reward: 0.5, color: '#b14dff' };
 	const ROLL_SPEED = 14; // slower than this is just a hop, with no barrel roll
 
+	// How the camera behind the car moves. Set any of the extras to 0 to turn it off.
+	const CAMERA = {
+		distance: 7.6, // metres behind the car
+		weight: 0.045, // how far it falls back when speeding up and closes in when braking
+		look: 2.4, // metres it looks into a bend
+		lean: 0.045, // how much it tips over in a bend
+		swing: 0.55, // how far it swings round to show the side of a sliding car
+		shake: 1, // crashes, hard landings and the rumble at top speed
+		drop: 0.9, // metres it drops during a jump, so the jump looks higher
+		pullBack: 2.6, // extra metres of distance during a barrel roll
+	};
+
 	// Harder maps have tighter bends, faster rivals and more laps.
 	//   points      middle of the track, as [x, z] points joined into a smooth loop
 	//   road, wall  distance from the middle to the road edge and to the wall
@@ -580,7 +592,7 @@ function startGame(THREE) {
 				if (hit > 0) {
 					car.vx += nx * hit;
 					car.vz += nz * hit;
-					if (car === player && hit > 3) sounds.crash(hit);
+					if (car === player && hit > 3) crash(hit);
 				}
 			}
 		}
@@ -630,6 +642,11 @@ function startGame(THREE) {
 		car.rollTime = 0;
 		car.squash = Math.min(0.13, force * 0.012);
 		if (car.airTime > 0.45) car.nitro = Math.min(1, car.nitro + reward);
+		if (car === player) {
+			landing.at = clock;
+			landing.size = clamp(force * 0.04, 0, 0.5);
+			shake = Math.max(shake, clamp((force - 4) * 0.05, 0, 0.45));
+		}
 		if (car !== player || car.place) return;
 		sounds.land(force);
 		if (car.airTime > 0.45) {
@@ -842,7 +859,7 @@ function startGame(THREE) {
 		// Lose the speed going into the wall, but keep sliding along it.
 		const hit = (car.vx * s.nx + car.vz * s.nz) * out;
 		if (hit > 0) {
-			if (car === player && hit > 3) sounds.crash(hit);
+			if (car === player && hit > 3) crash(hit);
 			const scrape = Math.exp(-1.2 * dt);
 			car.vx = (car.vx - s.nx * out * hit) * scrape;
 			car.vz = (car.vz - s.nz * out * hit) * scrape;
@@ -896,6 +913,12 @@ function startGame(THREE) {
 	}
 
 	// Each car is two circles, one at each end. Overlapping cars push apart.
+	// The player hit something: how hard is in metres per second.
+	function crash(hard) {
+		sounds.crash(hard);
+		shake = Math.max(shake, Math.min(1, hard / 20));
+	}
+
 	function bumpCars() {
 		const radius = 1.05;
 		for (let i = 0; i < cars.length; i++) {
@@ -918,7 +941,7 @@ function startGame(THREE) {
 						b.z += nz * overlap / 2;
 						const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
 						if (closing <= 0) continue;
-						if (closing > 2 && (a === player || b === player)) sounds.crash(closing);
+						if (closing > 2 && (a === player || b === player)) crash(closing);
 						const push = closing * 0.65;
 						a.vx -= nx * push;
 						a.vz -= nz * push;
@@ -1356,11 +1379,18 @@ function startGame(THREE) {
 	const wantedLook = new THREE.Vector3();
 	let chaseHeading = 0;
 	let cameraHeight = 0;
+	let lookHeight = 0;
+	let gap = 0; // extra metres between the camera and the car
+	let bending = 0; // -1 in a hard right turn to 1 in a hard left turn
+	let shake = 0; // 1 is a big crash; fades away by itself
+	const landing = { at: -9, size: 0 }; // when the car last landed, and how deep the camera dips
 	const SHOW_OFF = 3.6; // metres the chosen car rolls forward on the start screen
 
 	function moveCamera(dt, time) {
 		let follow = 4;
 		let fov = 50;
+		let lean = 0;
+		let shaking = 0;
 		if (screen === 'menu') {
 			// In front of the chosen car, drifting slowly from side to side.
 			const swing = player.heading + 0.42 + (calm ? 0 : Math.sin(time * 0.35) * 0.2);
@@ -1376,23 +1406,54 @@ function startGame(THREE) {
 			wantedLook.set(player.x, -0.7, player.z);
 			follow = 0;
 		} else {
+			if (snapCamera) Object.assign(landing, { at: clock, size: 0 });
+			const speed = forwardSpeed(player);
+			const pace = clamp(speed / TOP_SPEED, 0, 1);
+			const ease = (rate) => (snapCamera ? 1 : 1 - Math.exp(-rate * dt));
+
+			// Swing towards the way the car is really moving, which shows its side in a slide.
+			const slide = calm || speed < 6 ? 0 : clamp(angleBetween(player.heading, Math.atan2(player.vx, player.vz)), -0.8, 0.8);
 			if (snapCamera) chaseHeading = player.heading;
-			chaseHeading += angleBetween(chaseHeading, player.heading) * (1 - Math.exp(-6 * dt));
+			chaseHeading += angleBetween(chaseHeading, player.heading + slide * CAMERA.swing) * ease(6);
 			const sin = Math.sin(chaseHeading);
 			const cos = Math.cos(chaseHeading);
-			const pace = clamp(forwardSpeed(player) / TOP_SPEED, 0, 1);
-			// Rises with a jump, but a little less than the car, so the jump looks high.
-			cameraHeight += (player.y * 0.75 - cameraHeight) * (snapCamera ? 1 : 1 - Math.exp(-9 * dt));
-			wantedEye.set(player.x - sin * 7.6, 3.3 + cameraHeight, player.z - cos * 7.6);
-			wantedLook.set(player.x + sin * 6, 1.1 + cameraHeight, player.z + cos * 6);
-			follow = 0; // stay locked to the car; the heading does the smoothing
+
+			// The camera has weight: it lags when the car surges and catches up when it brakes.
+			const rolling = player.flying && player.rollTime > 0;
+			const surge = clamp(player.push, -38, 32) * CAMERA.weight + (player.nitroOn ? 0.7 : 0);
+			const wantedGap = calm ? 0 : surge + (rolling ? CAMERA.pullBack : 0);
+			gap += (wantedGap - gap) * ease(rolling ? 6 : 3.2);
+			bending += ((calm ? 0 : player.steer * pace) - bending) * ease(3.5);
+
+			// Rises with a jump, but less than the car, and looks up at it.
+			const drop = player.flying && !calm ? CAMERA.drop : 0;
+			cameraHeight += (player.y * 0.75 - drop - cameraHeight) * ease(drop ? 5 : 9);
+			lookHeight += (player.y * 0.75 - lookHeight) * ease(9);
+			const since = (clock - landing.at) / 0.09;
+			const dip = calm ? 0 : landing.size * since * Math.exp(1 - since);
+
+			const back = CAMERA.distance + gap;
+			const aside = bending * CAMERA.look;
+			wantedEye.set(player.x - sin * back, 3.3 + cameraHeight - dip, player.z - cos * back);
+			wantedLook.set(player.x + sin * 6 + cos * aside, 1.1 + lookHeight - dip * 0.6, player.z + cos * 6 - sin * aside);
+			follow = 0; // stay locked to the car; the smoothing is done above
 			fov = 62 + pace * 14 + (player.nitroOn && !calm ? 14 : 0);
+
+			lean = bending * CAMERA.lean;
+			const rumble = player.flying ? 0 : clamp((speed / TOP_SPEED - 0.8) * 0.16, 0, 0.09);
+			shaking = calm ? 0 : (shake + rumble) * CAMERA.shake;
 		}
+		shake = snapCamera ? 0 : shake * Math.exp(-5 * dt);
 		const amount = snapCamera || !follow ? 1 : 1 - Math.exp(-follow * dt);
 		eye.lerp(wantedEye, amount);
 		look.lerp(wantedLook, amount);
 		camera.position.copy(eye);
 		camera.lookAt(look);
+		// Two waves of different speeds never quite repeat, so the shake looks random.
+		const wobble = (fast, slow) => (Math.sin(time * fast) + Math.sin(time * slow + fast)) * 0.5 * shaking;
+		camera.rotateX(wobble(71, 43) * 0.03);
+		camera.rotateY(wobble(59, 37) * 0.025);
+		camera.rotateZ(lean + wobble(53, 31) * 0.03);
 		// Narrow windows need a wider view to fit the car in.
 		if (camera.aspect < 1) fov = Math.min(95, fov / Math.sqrt(camera.aspect));
 		camera.fov = snapCamera ? fov : lerp(camera.fov, fov, 1 - Math.exp(-4 * dt));
